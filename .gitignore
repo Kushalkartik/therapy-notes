@@ -1,0 +1,18 @@
+# Virtual Environment
+venv/
+.venv/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local Credentials and Configuration
+.env
+*.json
+!nixpacks.toml
+
+# Executables (Windows local fallbacks)
+*.exe

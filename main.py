@@ -73,10 +73,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger("therapy_notes_api")
 
-GEMINI_KEY    = os.getenv("GEMINI_API_KEY")
-SARVAM_KEY    = os.getenv("SARVAM_API_KEY")
-GROQ_KEY      = os.getenv("GROQ_API_KEY")
-GITHUB_TOKEN  = os.getenv("GITHUB_TOKEN")
+GEMINI_KEY    = (os.getenv("GEMINI_API_KEY")    or "").strip() or None
+SARVAM_KEY    = (os.getenv("SARVAM_API_KEY")    or "").strip() or None
+GROQ_KEY      = (os.getenv("GROQ_API_KEY")      or "").strip() or None
+GITHUB_TOKEN  = (os.getenv("GITHUB_TOKEN")      or "").strip() or None
 if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS") and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON") and not GEMINI_KEY:
     raise RuntimeError("Neither GOOGLE_APPLICATION_CREDENTIALS nor GEMINI_API_KEY is set. Add at least one to .env")
 if not SARVAM_KEY:

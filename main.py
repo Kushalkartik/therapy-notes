@@ -125,24 +125,34 @@ else:
 
 # Resolve ffmpeg and ffprobe paths dynamically (prefer system path on Linux/Railway)
 import shutil
-system_ffmpeg = shutil.which("ffmpeg")
-system_ffprobe = shutil.which("ffprobe")
+import platform
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-if system_ffmpeg:
-    FFMPEG = system_ffmpeg
-    logger.info(f"Using system-installed ffmpeg: {FFMPEG}")
-else:
-    FFMPEG = os.path.join(BASE_DIR, "ffmpeg.exe")
-    logger.info(f"Using local ffmpeg fallback: {FFMPEG}")
+def _resolve_binary(name: str) -> str:
+    """
+    Resolve the path to a binary (ffmpeg or ffprobe).
+    Priority:
+      1. shutil.which() — finds it if it is on PATH at startup
+      2. Plain command name ("ffmpeg") — works on Linux if installed by nixpacks
+         even when not returned by which() at import time
+      3. Local .exe fallback — Windows local development only
+    """
+    found = shutil.which(name)
+    if found:
+        logger.info(f"Found {name} via PATH: {found}")
+        return found
+    # On Linux/Mac, try the plain name — subprocess will resolve it via PATH at call time
+    if platform.system() != "Windows":
+        logger.info(f"{name} not found via shutil.which — using plain '{name}' command (Linux/Railway)")
+        return name
+    # Windows local fallback
+    local_path = os.path.join(BASE_DIR, f"{name}.exe")
+    logger.info(f"{name} not found on PATH — using local Windows fallback: {local_path}")
+    return local_path
 
-if system_ffprobe:
-    FFPROBE = system_ffprobe
-    logger.info(f"Using system-installed ffprobe: {FFPROBE}")
-else:
-    FFPROBE = os.path.join(BASE_DIR, "ffprobe.exe")
-    logger.info(f"Using local ffprobe fallback: {FFPROBE}")
+FFMPEG  = _resolve_binary("ffmpeg")
+FFPROBE = _resolve_binary("ffprobe")
 
 
 MAX_FILE_SIZE_MB      = 50
@@ -2109,10 +2119,18 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup_checks():
-    if not os.path.exists(FFMPEG):
-        logger.warning(f"ffmpeg not found at {FFMPEG} — long-audio chunking will fail")
-    if not os.path.exists(FFPROBE):
-        logger.warning(f"ffprobe not found at {FFPROBE} — duration detection will fail")
+    # Test ffmpeg and ffprobe by running them — works for both path and plain-name resolution
+    for binary, label in [(FFMPEG, "ffmpeg"), (FFPROBE, "ffprobe")]:
+        try:
+            result = subprocess.run([binary, "-version"], capture_output=True, timeout=5)
+            if result.returncode == 0:
+                logger.info(f"{label} OK — available at '{binary}'")
+            else:
+                logger.warning(f"{label} returned non-zero — audio processing may fail")
+        except FileNotFoundError:
+            logger.warning(f"{label} not found at '{binary}' — audio chunking/silence-stripping will fail")
+        except Exception as e:
+            logger.warning(f"{label} check failed: {e}")
     logger.info("TherapyNotes API v2.0.0 started — Multimodal Scribble Pipeline Active")
 
 

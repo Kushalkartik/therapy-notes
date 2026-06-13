@@ -497,9 +497,18 @@ class ClientPresentationSchema(BaseModel):
     def validate_affect(cls, v: str) -> str:
         v_clean = v.strip()
         lower_v = v_clean.lower()
-        # Pass through known fallback phrases untouched
-        if "affect not documented" in lower_v or "not documented in this session" in lower_v:
-            return v_clean
+        # Pass through ALL known fallback / "not documented" phrases completely untouched
+        NOT_DOCUMENTED_PHRASES = (
+            "affect not documented",
+            "not documented in this session",
+            "not explicitly documented",
+            "not assessed",
+            "not reported",
+            "not observed",
+        )
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            # Normalise to the canonical fallback phrase
+            return "Affect not documented in this session."
         # Already correctly formatted
         if lower_v.startswith("affect was observed to be") or lower_v.startswith("client's affect was"):
             return v_clean
@@ -1162,11 +1171,20 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         il.session_structure,
     )
 
+    # Placeholder values that must be excluded from compiled output
+    ASSESSMENT_PLACEHOLDERS = {
+        "none documented", "not applicable", "not applicable at this stage",
+        "not reported in session summary", "n/a", "",
+    }
+
+    def _is_assessment_placeholder(text: str) -> bool:
+        return text.strip().lower().rstrip(".") in ASSESSMENT_PLACEHOLDERS
+
     # ASSESSMENT section — clinical formulation + progress
     assessment_section = _clean(
         a.clinical_formulation,
-        a.progress_toward_goals,
-        a.response_to_intervention,
+        "" if _is_assessment_placeholder(a.progress_toward_goals) else a.progress_toward_goals,
+        "" if _is_assessment_placeholder(a.response_to_intervention) else a.response_to_intervention,
         f"Working diagnosis: {a.working_diagnosis}." if a.working_diagnosis else "",
     )
 

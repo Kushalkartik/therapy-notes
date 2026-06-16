@@ -105,23 +105,30 @@ if credentials_json_str:
 GCP_PROJECT_ID = os.getenv("GCP_PROJECT_ID", "therapy-notes")
 GCP_LOCATION   = os.getenv("GCP_LOCATION", "asia-south1")  # Mumbai, India (MHCA compliant)
 
+vertex_client = None
+studio_client = None
+
 if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
-    logger.info(f"Initializing Gemini Client via Vertex AI (Project: {GCP_PROJECT_ID}, Location: {GCP_LOCATION})...")
-    gemini_client = genai.Client(
-        vertexai=True,
-        project=GCP_PROJECT_ID,
-        location=GCP_LOCATION,
-        http_options={"httpx_async_client": httpx.AsyncClient()}
-    )
-    # Primary model is Pro on Vertex AI
-    GEMINI_MODEL = "gemini-1.5-pro"
-else:
-    logger.info("Initializing Gemini Client via Google AI Studio API Key...")
-    gemini_client = genai.Client(
-        api_key=GEMINI_KEY,
-        http_options={"httpx_async_client": httpx.AsyncClient()}
-    )
-    GEMINI_MODEL  = "gemini-2.5-flash"
+    logger.info(f"Initializing Vertex AI client (Project: {GCP_PROJECT_ID}, Location: {GCP_LOCATION})...")
+    try:
+        vertex_client = genai.Client(
+            vertexai=True,
+            project=GCP_PROJECT_ID,
+            location=GCP_LOCATION,
+            http_options={"httpx_async_client": httpx.AsyncClient()}
+        )
+    except Exception as e:
+        logger.error(f"Failed to initialize Vertex AI client: {e}")
+
+if GEMINI_KEY:
+    logger.info("Initializing Google AI Studio client...")
+    try:
+        studio_client = genai.Client(
+            api_key=GEMINI_KEY,
+            http_options={"httpx_async_client": httpx.AsyncClient()}
+        )
+    except Exception as e:
+        logger.error(f"Failed to initialize AI Studio client: {e}")
 
 # Resolve ffmpeg and ffprobe paths dynamically (prefer system path on Linux/Railway)
 import shutil
@@ -1581,91 +1588,22 @@ def is_transient_error(exception: Exception) -> bool:
 
 
 @retry(
-    stop=stop_after_attempt(10),
-    wait=wait_exponential(multiplier=2.5, min=5, max=60),
+    stop=stop_after_attempt(5),
+    wait=wait_exponential(multiplier=2, min=2, max=10),
     retry=retry_if_exception(is_transient_error),
     reraise=True,
     before_sleep=lambda retry_state: logger.warning(
         f"Gemini API call failed with transient error: {retry_state.outcome.exception()}. Retrying in {retry_state.next_action.sleep:.1f}s..."
     )
 )
-async def _generate_content_with_retry(model: str, contents, config):
-    return await gemini_client.aio.models.generate_content(
+async def _generate_content_with_retry(client, model: str, contents, config, req_id: str):
+    if not client:
+        raise RuntimeError(f"Gemini client not initialized for model: {model}")
+    return await client.aio.models.generate_content(
         model=model,
         contents=contents,
         config=config,
     )
-
-
-@retry(
-    stop=stop_after_attempt(5),
-    wait=wait_exponential(multiplier=2, min=2, max=15),
-    retry=retry_if_exception(is_transient_error),
-    reraise=True,
-    before_sleep=lambda retry_state: logger.warning(
-        f"[{retry_state.args[2] if len(retry_state.args) > 2 else 'unknown'}] Groq API call failed with error: {retry_state.outcome.exception()}. Retrying in {retry_state.next_action.sleep:.1f}s..."
-    )
-)
-async def call_groq_completions(prompt: str, schema_class, req_id: str):
-    """Fallback to Groq API using Llama 3.3 70B and other models sequentially if rate-limited."""
-    if not GROQ_KEY:
-        raise RuntimeError("GROQ_API_KEY not configured in environment.")
-
-    json_instructions = (
-        f"\n\nYou MUST return the response strictly as a JSON object matching the JSON schema below.\n"
-        f"Do not include any explanation, no markdown code block backticks (like ```json), just raw JSON text.\n"
-        f"Schema:\n{schema_class.model_json_schema()}"
-    )
-    full_prompt = prompt + json_instructions
-
-    models_to_try = [
-        "meta-llama/llama-4-scout-17b-16e-instruct",
-        "openai/gpt-oss-120b",
-        "openai/gpt-oss-20b",
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant"
-    ]
-
-    last_exc = None
-    for model_name in models_to_try:
-        logger.info(f"[{req_id}] Calling Groq fallback with model {model_name}...")
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {GROQ_KEY}",
-                        "Content-Type": "application/json"
-                    },
-                    json={
-                        "model": model_name,
-                        "messages": [
-                            {"role": "system", "content": "You are a clinical documentation helper. Return JSON only. Do not wrap in markdown code blocks."},
-                            {"role": "user", "content": full_prompt}
-                        ],
-                        "response_format": {"type": "json_object"},
-                        "temperature": 0.1
-                    },
-                    timeout=30.0
-                )
-                if response.status_code == 200:
-                    resp_json = response.json()
-                    completion_text = resp_json["choices"][0]["message"]["content"]
-                    return _parse_gemini_response(completion_text, schema_class)
-                
-                # Check for rate limiting status codes
-                if response.status_code == 429:
-                    logger.warning(f"[{req_id}] Groq model {model_name} rate limited (status 429): {response.text}. Trying next model...")
-                    continue
-                
-                raise RuntimeError(f"Groq API returned error {response.status_code}: {response.text}")
-        except Exception as e:
-            logger.warning(f"[{req_id}] Groq model {model_name} failed: {e}")
-            last_exc = e
-            continue
-
-    # If all models fail, raise the last exception
-    raise last_exc or RuntimeError("All Groq fallback models failed.")
 
 
 async def call_github_models(
@@ -1773,9 +1711,46 @@ async def correct_transcript(
             text=prompt_text + "\n\n[No scribble image provided — applying memory dictionary corrections only.]"
         )]
 
-    # ── LAYER 1: GitHub Models GPT-4o (Primary) ─────────────────────────────
+    # ── LAYER 1: Gemini 1.5 Pro (Primary) ────────────────────────────────────
+    g_pro_client = vertex_client or studio_client
+    if g_pro_client:
+        try:
+            logger.info(f"[{req_id}] Call 1: Trying Gemini 1.5 Pro...")
+            response = await _generate_content_with_retry(
+                client=g_pro_client,
+                model="gemini-1.5-pro",
+                contents=contents,
+                config=GEMINI_CORRECTION_CONFIG,
+                req_id=req_id
+            )
+            result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
+            logger.info(f"[{req_id}] Gemini 1.5 Pro Correction Success | {len(result.corrections_made)} corrections")
+            return result
+        except Exception as exc_pro:
+            logger.warning(f"[{req_id}] Gemini 1.5 Pro correction failed: {exc_pro}. Trying Layer 2...")
+
+    # ── LAYER 2: Gemini 2.5 Flash (Secondary) ────────────────────────────────
+    g_flash_client = studio_client or vertex_client
+    if g_flash_client:
+        try:
+            logger.info(f"[{req_id}] Call 1: Trying Gemini 2.5 Flash...")
+            response = await _generate_content_with_retry(
+                client=g_flash_client,
+                model="gemini-2.5-flash",
+                contents=contents,
+                config=GEMINI_CORRECTION_CONFIG,
+                req_id=req_id
+            )
+            result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
+            logger.info(f"[{req_id}] Gemini 2.5 Flash Correction Success | {len(result.corrections_made)} corrections")
+            return result
+        except Exception as exc_flash:
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash correction failed: {exc_flash}. Trying Layer 3...")
+
+    # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:
         try:
+            logger.info(f"[{req_id}] Call 1: Trying GPT-4o fallback...")
             gh_prompt = prompt_text + ("" if image_bytes else "\n\n[No scribble image — text corrections only.]")
             result = await call_github_models(
                 prompt=gh_prompt,
@@ -1784,51 +1759,17 @@ async def correct_transcript(
                 image_bytes=image_bytes,
                 image_mime=resolved_image_mime,
             )
-            logger.info(f"[{req_id}] GPT-4o Correction Success | {len(result.corrections_made)} corrections made")
+            logger.info(f"[{req_id}] GPT-4o Correction Success | {len(result.corrections_made)} corrections")
             return result
-        except Exception as gh_exc:
-            logger.warning(f"[{req_id}] GitHub Models correction failed: {gh_exc}. Trying Gemini Flash...")
+        except Exception as exc_gh:
+            logger.error(f"[{req_id}] GPT-4o correction fallback failed: {exc_gh}")
 
-    # ── LAYER 2: Gemini 2.5 Flash ────────────────────────────────────────────
-    try:
-        logger.info(f"[{req_id}] Correction: Trying Gemini 2.5 Flash...")
-        response = await _generate_content_with_retry(
-            model=GEMINI_MODEL,
-            contents=contents,
-            config=GEMINI_CORRECTION_CONFIG,
-        )
-        result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
-        logger.info(f"[{req_id}] Gemini Flash Correction Success | {len(result.corrections_made)} corrections made")
-        return result
-    except Exception as gemini_exc:
-        logger.warning(f"[{req_id}] Gemini Flash correction failed: {gemini_exc}. Trying Groq fallback...")
-
-    # ── LAYER 3: Groq (text-only) ────────────────────────────────────────────
-    try:
-        groq_prompt = prompt_text + "\n\n[Scribble image context is unavailable in fallback mode — perform text corrections only.]"
-        result = await call_groq_completions(groq_prompt, ScribbleCorrectionSchema, req_id)
-        logger.info(f"[{req_id}] Groq Correction Success | {len(result.corrections_made)} corrections made")
-        return result
-    except Exception as groq_exc:
-        logger.warning(f"[{req_id}] Groq correction failed: {groq_exc}. Trying Gemini Pro...")
-
-    # ── LAYER 4: Gemini 2.5 Pro (last resort) ───────────────────────────────
-    try:
-        response = await _generate_content_with_retry(
-            model="gemini-2.5-pro",
-            contents=contents,
-            config=GEMINI_CORRECTION_CONFIG,
-        )
-        result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
-        logger.info(f"[{req_id}] Gemini Pro Correction Success | {len(result.corrections_made)} corrections made")
-        return result
-    except Exception as final_exc:
-        logger.error(f"[{req_id}] All correction layers failed: {final_exc} — returning raw transcript")
-        return ScribbleCorrectionSchema(
-            corrected_transcript=raw_transcript,
-            scribble_context="",
-            corrections_made=[],
-        )
+    logger.error(f"[{req_id}] All correction layers failed — returning raw transcript")
+    return ScribbleCorrectionSchema(
+        corrected_transcript=raw_transcript,
+        scribble_context="",
+        corrections_made=[],
+    )
 
 
 
@@ -1884,44 +1825,48 @@ async def check_completeness(
         session_type_rules=session_type_rules,
     )
 
-    # ── LAYER 1: GitHub Models GPT-4o (Primary) ─────────────────────────────
+    # ── LAYER 1: Gemini 1.5 Pro (Primary) ────────────────────────────────────
+    g_pro_client = vertex_client or studio_client
+    if g_pro_client:
+        try:
+            logger.info(f"[{req_id}] Call 2: Trying Gemini 1.5 Pro...")
+            response = await _generate_content_with_retry(
+                client=g_pro_client,
+                model="gemini-1.5-pro",
+                contents=prompt,
+                config=GEMINI_COMPLETENESS_CONFIG,
+                req_id=req_id
+            )
+            return _parse_gemini_response(response.text, CompletenessCheckSchema)
+        except Exception as exc_pro:
+            logger.warning(f"[{req_id}] Gemini 1.5 Pro completeness failed: {exc_pro}. Trying Layer 2...")
+
+    # ── LAYER 2: Gemini 2.5 Flash (Secondary) ────────────────────────────────
+    g_flash_client = studio_client or vertex_client
+    if g_flash_client:
+        try:
+            logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash...")
+            response = await _generate_content_with_retry(
+                client=g_flash_client,
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config=GEMINI_COMPLETENESS_CONFIG,
+                req_id=req_id
+            )
+            return _parse_gemini_response(response.text, CompletenessCheckSchema)
+        except Exception as exc_flash:
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash completeness failed: {exc_flash}. Trying Layer 3...")
+
+    # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:
         try:
-            result = await call_github_models(prompt, CompletenessCheckSchema, req_id)
-            logger.info(f"[{req_id}] GPT-4o Completeness Success (score={result.completeness_score})")
-            return result
-        except Exception as gh_exc:
-            logger.warning(f"[{req_id}] GitHub Models completeness failed: {gh_exc}. Trying Gemini Flash...")
+            logger.info(f"[{req_id}] Call 2: Trying GPT-4o fallback...")
+            return await call_github_models(prompt, CompletenessCheckSchema, req_id)
+        except Exception as exc_gh:
+            logger.error(f"[{req_id}] GPT-4o completeness fallback failed: {exc_gh}")
 
-    # ── LAYER 2: Gemini 2.5 Flash ────────────────────────────────────────────
-    try:
-        logger.info(f"[{req_id}] Completeness: Trying Gemini 2.5 Flash...")
-        response = await _generate_content_with_retry(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=GEMINI_COMPLETENESS_CONFIG,
-        )
-        return _parse_gemini_response(response.text, CompletenessCheckSchema)
-    except Exception as gemini_exc:
-        logger.warning(f"[{req_id}] Gemini Flash completeness failed: {gemini_exc}. Trying Groq...")
-
-    # ── LAYER 3: Groq ────────────────────────────────────────────────────────
-    try:
-        return await call_groq_completions(prompt, CompletenessCheckSchema, req_id)
-    except Exception as groq_exc:
-        logger.warning(f"[{req_id}] Groq completeness failed: {groq_exc}. Trying Gemini Pro...")
-
-    # ── LAYER 4: Gemini 2.5 Pro (last resort) ───────────────────────────────
-    try:
-        response = await _generate_content_with_retry(
-            model="gemini-2.5-pro",
-            contents=prompt,
-            config=GEMINI_COMPLETENESS_CONFIG,
-        )
-        return _parse_gemini_response(response.text, CompletenessCheckSchema)
-    except Exception as final_exc:
-        logger.error(f"[{req_id}] All completeness checks failed: {final_exc}. Defaulting to complete=False.")
-        return CompletenessCheckSchema(missing_elements=[], questions=[], completeness_score=70)
+    logger.error(f"[{req_id}] All completeness checks failed. Defaulting to complete=False.")
+    return CompletenessCheckSchema(missing_elements=[], questions=[], completeness_score=70)
 
 
 
@@ -1962,54 +1907,57 @@ async def generate_note(
             shared_rules=SHARED_CLINICAL_RULES,
         )
 
-    # ── LAYER 1: GitHub Models GPT-4o (Primary) ─────────────────────────────
+    # ── LAYER 1: Gemini 1.5 Pro (Primary) ────────────────────────────────────
+    g_pro_client = vertex_client or studio_client
+    if g_pro_client:
+        try:
+            logger.info(f"[{req_id}] Call 3: Trying Gemini 1.5 Pro...")
+            response = await _generate_content_with_retry(
+                client=g_pro_client,
+                model="gemini-1.5-pro",
+                contents=prompt,
+                config=GEMINI_NOTE_CONFIG,
+                req_id=req_id
+            )
+            note = _parse_gemini_response(response.text, ClinicalNoteSchema)
+            note.formatted_note = compile_emr_note(note)
+            return note
+        except Exception as exc_pro:
+            logger.warning(f"[{req_id}] Gemini 1.5 Pro note generation failed: {exc_pro}. Trying Layer 2...")
+
+    # ── LAYER 2: Gemini 2.5 Flash (Secondary) ────────────────────────────────
+    g_flash_client = studio_client or vertex_client
+    if g_flash_client:
+        try:
+            logger.info(f"[{req_id}] Call 3: Trying Gemini 2.5 Flash...")
+            response = await _generate_content_with_retry(
+                client=g_flash_client,
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config=GEMINI_NOTE_CONFIG,
+                req_id=req_id
+            )
+            note = _parse_gemini_response(response.text, ClinicalNoteSchema)
+            note.formatted_note = compile_emr_note(note)
+            return note
+        except Exception as exc_flash:
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash note generation failed: {exc_flash}. Trying Layer 3...")
+
+    # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:
         try:
+            logger.info(f"[{req_id}] Call 3: Trying GPT-4o fallback...")
             note = await call_github_models(prompt, ClinicalNoteSchema, req_id)
             note.formatted_note = compile_emr_note(note)
-            logger.info(f"[{req_id}] GPT-4o Note Generation Success.")
             return note
-        except Exception as gh_exc:
-            logger.warning(f"[{req_id}] GitHub Models note generation failed: {gh_exc}. Trying Gemini Flash...")
+        except Exception as exc_gh:
+            logger.error(f"[{req_id}] GPT-4o note generation fallback failed: {exc_gh}")
 
-    # ── LAYER 2: Gemini 2.5 Flash ────────────────────────────────────────────
-    try:
-        logger.info(f"[{req_id}] Note Generation: Trying Gemini 2.5 Flash...")
-        response = await _generate_content_with_retry(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=GEMINI_NOTE_CONFIG,
-        )
-        note = _parse_gemini_response(response.text, ClinicalNoteSchema)
-        note.formatted_note = compile_emr_note(note)
-        return note
-    except Exception as gemini_exc:
-        logger.warning(f"[{req_id}] Gemini Flash note generation failed: {gemini_exc}. Trying Groq...")
-
-    # ── LAYER 3: Groq ────────────────────────────────────────────────────────
-    try:
-        note = await call_groq_completions(prompt, ClinicalNoteSchema, req_id)
-        note.formatted_note = compile_emr_note(note)
-        return note
-    except Exception as groq_exc:
-        logger.warning(f"[{req_id}] Groq note generation failed: {groq_exc}. Trying Gemini Pro...")
-
-    # ── LAYER 4: Gemini 2.5 Pro (last resort) ───────────────────────────────
-    try:
-        response = await _generate_content_with_retry(
-            model="gemini-2.5-pro",
-            contents=prompt,
-            config=GEMINI_NOTE_CONFIG,
-        )
-        note = _parse_gemini_response(response.text, ClinicalNoteSchema)
-        note.formatted_note = compile_emr_note(note)
-        return note
-    except Exception as final_exc:
-        logger.error(f"[{req_id}] All note generation attempts failed: {final_exc}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Clinical note generation failed: {final_exc}",
-        )
+    logger.error(f"[{req_id}] All note generation attempts failed.")
+    raise HTTPException(
+        status_code=500,
+        detail="Clinical note generation failed across all model layers.",
+    )
 
 
 

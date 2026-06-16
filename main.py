@@ -73,10 +73,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger("therapy_notes_api")
 
-GEMINI_KEY    = (os.getenv("GEMINI_API_KEY")    or "").strip() or None
-SARVAM_KEY    = (os.getenv("SARVAM_API_KEY")    or "").strip() or None
-GROQ_KEY      = (os.getenv("GROQ_API_KEY")      or "").strip() or None
-GITHUB_TOKEN  = (os.getenv("GITHUB_TOKEN")      or "").strip() or None
+GEMINI_KEY    = (os.getenv("GEMINI_API_KEY")    or "").strip().strip('"').strip("'") or None
+SARVAM_KEY    = (os.getenv("SARVAM_API_KEY")    or "").strip().strip('"').strip("'") or None
+GROQ_KEY      = (os.getenv("GROQ_API_KEY")      or "").strip().strip('"').strip("'") or None
+GITHUB_TOKEN  = (os.getenv("GITHUB_TOKEN")      or "").strip().strip('"').strip("'") or None
 if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS") and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON") and not GEMINI_KEY:
     raise RuntimeError("Neither GOOGLE_APPLICATION_CREDENTIALS nor GEMINI_API_KEY is set. Add at least one to .env")
 if not SARVAM_KEY:
@@ -102,8 +102,8 @@ if credentials_json_str:
     except Exception as e:
         logger.error(f"Failed to write GOOGLE_APPLICATION_CREDENTIALS_JSON: {e}")
 
-GCP_PROJECT_ID = os.getenv("GCP_PROJECT_ID", "therapy-notes")
-GCP_LOCATION   = os.getenv("GCP_LOCATION", "asia-south1")  # Mumbai, India (MHCA compliant)
+GCP_PROJECT_ID = (os.getenv("GCP_PROJECT_ID", "therapy-notes") or "").strip().strip('"').strip("'")
+GCP_LOCATION   = (os.getenv("GCP_LOCATION", "asia-south1") or "").strip().strip('"').strip("'")
 
 vertex_client = None
 studio_client = None

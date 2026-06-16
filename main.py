@@ -91,7 +91,7 @@ else:
 
 # Support injecting Service Account JSON as environment variable (e.g. on Railway/Cloud)
 credentials_json_str = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
-if credentials_json_str and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+if credentials_json_str:
     temp_dir = tempfile.gettempdir()
     temp_key_path = os.path.join(temp_dir, "gcp_key.json")
     try:
@@ -551,8 +551,8 @@ class ClinicalAssessmentSchema(BaseModel):
     icd11_confidence: str           # High / Medium / Low — based on diagnostic criteria met
     icd11_confidence_reason: str    # Rationale explaining the confidence level
     icd11_differential: List[str]   # 2-3 alternative codes with one-line rationale each
-    progress_toward_goals: str
-    response_to_intervention: str
+    progress_toward_goals: str = "Not applicable at this stage."
+    response_to_intervention: str = "Not applicable at this stage."
 
     @field_validator("working_diagnosis")
     @classmethod
@@ -602,8 +602,8 @@ class ClinicalNoteSchema(BaseModel):
     clinical_assessment: ClinicalAssessmentSchema
     intervention_log: InterventionLogSchema
     plan: PlanSchema
-    scribble_context: str            # Passed through from Gemini Call 1
-    formatted_note: str              # Populated by compile_emr_note() — NOT written by LLM
+    scribble_context: str = ""            # Passed through from Gemini Call 1
+    formatted_note: str = ""              # Populated by compile_emr_note() — NOT written by LLM
 
 
 # ─────────────────────────────────────────────────────────────────────────────

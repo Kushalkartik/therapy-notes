@@ -1157,36 +1157,6 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
     il = note.intervention_log
     pl = note.plan
 
-    def _clean(*parts: str) -> str:
-        """Join non-empty, non-placeholder parts into a paragraph and resolve duplicate punctuation."""
-        text = " ".join(
-            part.strip()
-            for part in parts
-            if part.strip() and part.strip() not in (
-                "None documented", "Not reported in session summary", ""
-            )
-        )
-        # Clean up multiple periods (e.g. .. or ... at the end of sentences)
-        text = re.sub(r'\.{2,}', '.', text)
-        return text
-
-    # DATA section — MSE observations + intervention log
-    themes = "; ".join(p.significant_themes) if p.significant_themes else ""
-    techniques = ", ".join(il.specific_techniques) if il.specific_techniques else ""
-    data_section = _clean(
-        p.chief_concern,
-        p.mood,
-        p.affect,
-        p.behaviour_and_speech,
-        p.thought_content,
-        p.insight_and_judgement,
-        f"Significant themes: {themes}." if themes else "",
-        f"Therapeutic modality: {il.primary_modality}." if il.primary_modality else "",
-        f"Techniques: {techniques}." if techniques else "",
-        il.client_engagement_level,
-        il.session_structure,
-    )
-
     # Placeholder values that must be excluded from compiled output
     ASSESSMENT_PLACEHOLDERS = {
         "none documented", "not applicable", "not applicable at this stage",
@@ -1197,17 +1167,100 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         cleaned_text = text.strip().lower().rstrip(".")
         return cleaned_text in ASSESSMENT_PLACEHOLDERS or "not applicable" in cleaned_text
 
-    # ASSESSMENT section — clinical formulation + progress
-    assessment_section = _clean(
-        a.clinical_formulation,
-        "" if _is_assessment_placeholder(a.progress_toward_goals) else a.progress_toward_goals,
-        "" if _is_assessment_placeholder(a.response_to_intervention) else a.response_to_intervention,
-        f"Working diagnosis: {a.working_diagnosis}." if a.working_diagnosis else "",
-    )
+    def _clean(*parts: str) -> str:
+        """Join parts, collapse multiple periods, and deduplicate sentences case-insensitively."""
+        joined = " ".join(
+            part.strip()
+            for part in parts
+            if part.strip() and part.strip() not in (
+                "None documented", "Not reported in session summary", ""
+            )
+        )
+        sentences = re.split(r'(?<=[.!?])\s+', joined)
+        unique_sentences = []
+        seen = set()
+        for s in sentences:
+            s_clean = s.strip()
+            if not s_clean:
+                continue
+            # Normalize for comparison
+            norm = re.sub(r'[^a-zA-Z0-9]', '', s_clean.lower())
+            if norm not in seen:
+                seen.add(norm)
+                unique_sentences.append(s_clean)
+        text = " ".join(unique_sentences)
+        text = re.sub(r'\.{2,}', '.', text)
+        return text
 
-    # PLAN section — homework + skills + next session
+    # Assemble DATA section in structured plain-text outline format
+    data_lines = ["DATA:"]
+    
+    if p.chief_concern.strip():
+        data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
+        
+    mse_lines = []
+    if p.mood.strip() and p.mood.strip() != "Client's mood not explicitly reported in this session.":
+        mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
+    if p.affect.strip() and p.affect.strip() != "Affect not documented in this session.":
+        mse_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
+    if p.behaviour_and_speech.strip() and p.behaviour_and_speech.strip() != "Behavioural observations and speech characteristics not documented in this session.":
+        mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
+    if p.thought_content.strip() and p.thought_content.strip() != "No specific thought content reported in this session.":
+        mse_lines.append(f"  * Thought Content: {_clean(p.thought_content)}")
+    if p.insight_and_judgement.strip() and p.insight_and_judgement.strip() != "Consent discussion not documented in this session.":
+        mse_lines.append(f"  * Insight & Judgement: {_clean(p.insight_and_judgement)}")
+        
+    if mse_lines:
+        data_lines.append("- MENTAL STATUS EXAMINATION (MSE):")
+        data_lines.extend(mse_lines)
+        
+    themes = "; ".join(p.significant_themes) if p.significant_themes else ""
+    if themes.strip():
+        data_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
+        
+    interventions_lines = []
+    if il.primary_modality.strip():
+        interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
+    techniques = ", ".join(il.specific_techniques) if il.specific_techniques else ""
+    if techniques.strip():
+        interventions_lines.append(f"  * Techniques: {_clean(techniques)}")
+    if il.session_structure.strip():
+        interventions_lines.append(f"  * Structure: {_clean(il.session_structure)}")
+    if il.client_engagement_level.strip():
+        interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
+        
+    if interventions_lines:
+        data_lines.append("- INTERVENTIONS & SESSION FLOW:")
+        data_lines.extend(interventions_lines)
+
+    data_section = "\n".join(data_lines)
+    data_section = re.sub(r'\.{2,}', '.', data_section)
+
+    # Assemble ASSESSMENT section
+    assessment_lines = ["ASSESSMENT:"]
+    if a.clinical_formulation.strip():
+        assessment_lines.append(f"- CLINICAL FORMULATION: {_clean(a.clinical_formulation)}")
+    if not _is_assessment_placeholder(a.progress_toward_goals):
+        assessment_lines.append(f"- PROGRESS TOWARD GOALS: {_clean(a.progress_toward_goals)}")
+    if not _is_assessment_placeholder(a.response_to_intervention):
+        assessment_lines.append(f"- RESPONSE TO INTERVENTION: {_clean(a.response_to_intervention)}")
+    if a.working_diagnosis.strip():
+        assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
+    assessment_section = "\n".join(assessment_lines)
+    assessment_section = re.sub(r'\.{2,}', '.', assessment_section)
+
+    # Assemble PLAN section
+    plan_lines = ["PLAN:"]
+    if pl.between_session_tasks.strip():
+        plan_lines.append(f"- BETWEEN-SESSION TASKS: {_clean(pl.between_session_tasks)}")
     skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
-    # Normalize next appointment to detect placeholders/not-scheduled status case-insensitively
+    if skills.strip():
+        plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
+    if pl.next_session_focus.strip():
+        plan_lines.append(f"- NEXT SESSION FOCUS: {_clean(pl.next_session_focus)}")
+    if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
+        plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
+        
     next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
     is_placeholder_app = next_app_str in (
         "none documented", "not reported in session summary", "",
@@ -1216,55 +1269,64 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         "not scheduled — therapist to confirm with the client",
         "not scheduled - therapist to confirm with the client",
     ) or "not scheduled" in next_app_str
-
-    plan_section = _clean(
-        pl.between_session_tasks,
-        f"Skills to practise: {skills}." if skills else "",
-        pl.next_session_focus,
-        pl.referrals,
-        f"Next appointment: {pl.next_appointment}." if not is_placeholder_app else "",
-    )
+    
+    if not is_placeholder_app and pl.next_appointment.strip():
+        plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
+    plan_section = "\n".join(plan_lines)
+    plan_section = re.sub(r'\.{2,}', '.', plan_section)
 
     # RISK LEVEL section
-    risk_parts = [r.risk_level]
+    risk_lines = ["RISK ASSESSMENT:"]
+    risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
     if r.suicidal_ideation and r.suicidal_ideation not in ("None documented", "Not reported in session summary"):
-        risk_parts.append(f"SI: {r.suicidal_ideation}.")
+        risk_lines.append(f"- SUICIDAL IDEATION: {_clean(r.suicidal_ideation)}")
     if r.self_harm and r.self_harm not in ("None documented", "Not reported in session summary"):
-        risk_parts.append(f"Self-harm: {r.self_harm}.")
+        risk_lines.append(f"- SELF-HARM: {_clean(r.self_harm)}")
     protective = "; ".join(r.protective_factors) if r.protective_factors else ""
-    if protective:
-        risk_parts.append(f"Protective factors: {protective}.")
+    if protective and protective not in ("None documented", "None"):
+        risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
+    
+    actions = []
     if r.safety_plan_discussed:
-        risk_parts.append("Safety plan discussed.")
+        actions.append("Safety plan discussed")
     if r.crisis_resources_provided:
-        risk_parts.append("Crisis resources provided.")
+        actions.append("Crisis resources provided")
     if r.crisis_helpline_shared:
-        risk_parts.append("Crisis helpline shared.")
-    risk_section = " ".join(risk_parts)
+        actions.append("Crisis helpline shared")
+    if actions:
+        risk_lines.append(f"- CRISIS PROTOCOLS: {'; '.join(actions)}.")
+    risk_section = "\n".join(risk_lines)
+    risk_section = re.sub(r'\.{2,}', '.', risk_section)
 
+    # Build final blocks
     lines = []
-    if data_section:
-        lines.append(f"DATA: {data_section}")
-    if assessment_section:
-        lines.append(f"ASSESSMENT: {assessment_section}")
-    if plan_section:
-        lines.append(f"PLAN: {plan_section}")
-    lines.append(f"RISK LEVEL: {risk_section}")
+    if len(data_lines) > 1:
+        lines.append(data_section)
+    if len(assessment_lines) > 1:
+        lines.append(assessment_section)
+    if len(plan_lines) > 1:
+        lines.append(plan_section)
+    if len(risk_lines) > 1:
+        lines.append(risk_section)
 
-    # ICD block: code + confidence badge + reason + differentials
+    # ICD block
+    icd_lines = []
     confidence = a.icd11_confidence if hasattr(a, 'icd11_confidence') and a.icd11_confidence else "Low"
     confidence_badge = {
         "High": "✓ Confirmed",
-        "Medium": "⚠ Review Recommended",
-        "Low": "⚠ Requires Clinician Verification",
-    }.get(confidence, "⚠ Requires Clinician Verification")
-    lines.append(f"ICD-11 CODE: {a.icd11_code}  [{confidence_badge}]")
+        "Medium": "Review Recommended",
+        "Low": "Requires Clinician Verification",
+    }.get(confidence, "Requires Clinician Verification")
+    
+    icd_lines.append(f"ICD-11 CODE: {a.icd11_code}  [{confidence_badge}]")
     if getattr(a, 'icd11_confidence_reason', None) and a.icd11_confidence_reason not in ("", "None documented"):
-        lines.append(f"ICD-11 CONFIDENCE REASON: {a.icd11_confidence_reason}")
+        icd_lines.append(f"ICD-11 CONFIDENCE REASON: {_clean(a.icd11_confidence_reason)}")
     if getattr(a, 'icd11_differential', None):
-        diff_codes = " | ".join(a.icd11_differential[:3])
-        lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT: {diff_codes}")
-    lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category}")
+        diff_codes = "\n  * ".join(a.icd11_differential[:3])
+        icd_lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT:\n  * {diff_codes}")
+    icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category}")
+    
+    lines.append("\n".join(icd_lines))
 
     return "\n\n".join(lines)
 

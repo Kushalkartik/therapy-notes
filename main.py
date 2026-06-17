@@ -857,6 +857,8 @@ Never write a real name anywhere in the structured output or formatted_note.
 OUTPUT FORMAT RULES — ABSOLUTE:
 - Plain text only. Zero markdown. No asterisks, bold, headers (###), or bullet symbols (•).
 - Clean prose sentences only. Lists use comma separation or numbered sentences, never bullets.
+- BREVITY & CLINICAL SYNTHESIS (ZERO INFORMATION LOSS): Every field must be written in the most compact, concise, and dense clinical phrasing possible. Avoid wordy narrative prose, conversational fillers, and auxiliary verbs. Start sentences directly with clinical assertions (e.g. "Exhibited restricted affect" instead of "Affect was observed by the therapist to be restricted"). NEVER drop or sacrifice any clinical facts, dates, symptoms, metrics, or plans reported in the session context—compress them into dense clinical shorthand.
+- STRICT DEDUPLICATION: Every clinical observation, history fact, technique, or plan detail must be documented exactly once in the most relevant field. Do not repeat observations across fields. If a symptom is documented in one section (e.g., MSE affect/behaviour), refer to it only at a high level or omit it in other sections (e.g., clinical formulation, chief concern, mood).
 - ELIMINATE REDUNDANCY: Do not repeat observations or details across consecutive sentences. For example, if 'clear dark circles' is documented in one sentence under Client Presentation, do not repeat it in a subsequent sentence. Write concise, distinct, and compact sentences. Avoid repeating subjective states or descriptors (e.g., do not repeat 'defeated state' multiple times in the same paragraph).
 - Avoid punctuation errors like double periods (e.g. 'practiced..' or 'confirm..'). Ensure every sentence has exactly one trailing period.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1049,7 +1051,7 @@ INTAKE SESSION — SPECIFIC DOCUMENTATION RULES:
       * icd11_confidence: "Low" (intake diagnoses are always provisional).
       * icd11_confidence_reason: One sentence explaining WHY (apply Rule 4).
       * icd11_differential: List exactly 2–3 alternative ICD-11 codes from the approved list in Rule 9. For each, write in this EXACT format:
-        "[ICD-11 Code] ([Diagnosis Name]) — CONSIDER IF: [one clinical criterion from the transcript that would support this code]. CURRENTLY LESS LIKELY BECAUSE: [one specific finding or absence that points away from this code at this time]."
+        "[ICD-11 Code] ([Diagnosis Name]) — Consider if: [short symptom link]. Less likely: [short key differentiator]."
     - TREATMENT PLAN:
       * primary_modality: Proposed therapeutic modality (apply Rule 5).
       * specific_techniques: Initial techniques identified.
@@ -1113,7 +1115,7 @@ PROGRESS SESSION — SPECIFIC DOCUMENTATION RULES:
       * icd11_confidence: "High", "Medium", or "Low" based on evidence accumulated across sessions.
       * icd11_confidence_reason: One sentence explaining WHY (apply Rule 4).
       * icd11_differential: List exactly 2–3 alternative ICD-11 codes from the approved list in Rule 9. For each, write in this EXACT format:
-        "[ICD-11 Code] ([Diagnosis Name]) — CONSIDER IF: [one clinical criterion from the transcript that would support this code]. CURRENTLY LESS LIKELY BECAUSE: [one specific finding or absence that points away from this code at this time]."
+        "[ICD-11 Code] ([Diagnosis Name]) — Consider if: [short symptom link]. Less likely: [short key differentiator]."
     - INTERVENTIONS TODAY:
       * primary_modality: Primary modality used today (apply Rule 5).
       * specific_techniques: Specific techniques used today.

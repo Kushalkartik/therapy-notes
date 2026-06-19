@@ -2382,6 +2382,43 @@ async def check_completeness(
     return CompletenessCheckSchema(missing_elements=[], questions=[], completeness_score=70)
 
 
+def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribble: str, followup: str) -> ClinicalNoteSchema:
+    """
+    Programmatic guardrail: if the model generated predisposing/childhood history (e.g. in clinical_formulation 
+    or significant_themes), but no mention of 'childhood', 'family', 'medical', 'prior', or 'history' exists 
+    in the raw inputs, automatically override it with the standard fallback: 'No historical predisposing factors reported.'
+    This prevents example leakage / context corruption without changing therapist experience.
+    """
+    raw_inputs = (transcript + " " + (scribble or "") + " " + (followup or "")).lower()
+    
+    # Validate clinical formulation sentence 1
+    formulation = note.clinical_assessment.clinical_formulation
+    sentences = re.split(r'(?<=[.!?])\s+', formulation)
+    if sentences:
+        predisposing_sentence = sentences[0]
+        history_indicators = ["childhood", "history of", "family", "medical history", "prior", "previous", "developmental", "past psychiatric"]
+        if any(word in predisposing_sentence.lower() for word in history_indicators):
+            inputs_have_history = any(w in raw_inputs for w in ["childhood", "family", "medical", "prior", "previous", "history"])
+            if not inputs_have_history:
+                logger.warning("Detected hallucinated predisposing history in clinical_formulation. Overwriting with fallback.")
+                sentences[0] = "No historical predisposing factors reported."
+                note.clinical_assessment.clinical_formulation = " ".join(sentences)
+                
+    # Validate significant themes
+    if note.client_presentation.significant_themes:
+        cleaned_themes = []
+        for theme in note.client_presentation.significant_themes:
+            if any(w in theme.lower() for w in ["childhood", "history", "family", "medical", "prior", "previous"]):
+                inputs_have_history = any(w in raw_inputs for w in ["childhood", "family", "medical", "prior", "previous", "history"])
+                if not inputs_have_history:
+                    logger.warning(f"Detected hallucinated significant theme: '{theme}'. Removing from themes.")
+                    continue
+            cleaned_themes.append(theme)
+        note.client_presentation.significant_themes = cleaned_themes
+        
+    return note
+
+
 
 
 async def generate_note(
@@ -2620,6 +2657,7 @@ async def generate_note(
             raw_text = re.sub(r"\s*```$", "", raw_text, flags=re.MULTILINE)
             
             note = ClinicalNoteSchema.model_validate_json(raw_text)
+            note = clean_hallucinated_history(note, transcript, scribble_context, followup_answers)
             note.formatted_note = compile_emr_note(note)
             logger.info(f"[{req_id}] Gemini 2.5 Pro (AI Studio) note generation Success.")
             return note
@@ -2651,6 +2689,7 @@ async def generate_note(
             raw_text = re.sub(r"\s*```$", "", raw_text, flags=re.MULTILINE)
             
             note = ClinicalNoteSchema.model_validate_json(raw_text)
+            note = clean_hallucinated_history(note, transcript, scribble_context, followup_answers)
             note.formatted_note = compile_emr_note(note)
             logger.info(f"[{req_id}] Gemini 2.5 Pro (Vertex AI) note generation Success.")
             return note
@@ -2662,6 +2701,7 @@ async def generate_note(
         try:
             logger.info(f"[{req_id}] Call 3: Trying GPT-4o fallback...")
             note = await call_github_models(prompt, ClinicalNoteSchema, req_id)
+            note = clean_hallucinated_history(note, transcript, scribble_context, followup_answers)
             note.formatted_note = compile_emr_note(note)
             return note
         except Exception as exc_gh:

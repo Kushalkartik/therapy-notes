@@ -41,7 +41,7 @@ DATA PRIVACY  (MHCA 2017 & DPDPA 2023)
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 from typing import Optional, List
 import httpx
 import asyncio
@@ -633,8 +633,8 @@ class ClinicalAssessmentSchema(BaseModel):
     icd11_confidence: str           # High / Medium / Low — based on diagnostic criteria met
     icd11_confidence_reason: str    # Rationale explaining the confidence level
     icd11_differential: List[str]   # 2-3 alternative codes with one-line rationale each
-    progress_toward_goals: str = "Not applicable at this stage."
-    response_to_intervention: str = "Not applicable at this stage."
+    progress_toward_goals: str = "Not applicable (Initial/Intake Session)"
+    response_to_intervention: str = "Not applicable (Initial/Intake Session)"
 
     @field_validator("working_diagnosis")
     @classmethod
@@ -650,6 +650,10 @@ class ClinicalAssessmentSchema(BaseModel):
     def validate_progress_toward_goals(cls, v: str) -> str:
         v_clean = v.strip()
         lower_v = v_clean.lower()
+        # Direct check for initial/intake session or not applicable indicators
+        if "intake" in lower_v or "initial" in lower_v or "not applicable" in lower_v:
+            return "Not applicable (Initial/Intake Session)"
+        
         NOT_DOCUMENTED_PHRASES = (
             "progress since last session not explicitly documented",
             "progress not explicitly documented",
@@ -659,8 +663,6 @@ class ClinicalAssessmentSchema(BaseModel):
             "not reported",
             "not observed",
             "none documented",
-            "not applicable",
-            "not applicable at this stage",
         )
         if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
             return "Progress since last session not reported."
@@ -671,6 +673,10 @@ class ClinicalAssessmentSchema(BaseModel):
     def validate_response_to_intervention(cls, v: str) -> str:
         v_clean = v.strip()
         lower_v = v_clean.lower()
+        # Direct check for initial/intake session or not applicable indicators
+        if "intake" in lower_v or "initial" in lower_v or "not applicable" in lower_v:
+            return "Not applicable (Initial/Intake Session)"
+
         NOT_DOCUMENTED_PHRASES = (
             "response to intervention not assessed",
             "not documented in this session",
@@ -679,8 +685,6 @@ class ClinicalAssessmentSchema(BaseModel):
             "not reported",
             "not observed",
             "none documented",
-            "not applicable",
-            "not applicable at this stage",
         )
         if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
             return "Response to intervention not assessed."
@@ -736,6 +740,15 @@ class ClinicalNoteSchema(BaseModel):
     plan: PlanSchema
     scribble_context: str = ""            # Passed through from Gemini Call 1
     formatted_note: str = ""              # Populated by compile_emr_note() — NOT written by LLM
+
+    @model_validator(mode="after")
+    def adjust_for_intake_session(self) -> 'ClinicalNoteSchema':
+        category = self.session_metadata.session_category.lower() if self.session_metadata.session_category else ""
+        session_type = self.session_metadata.session_type.lower() if self.session_metadata.session_type else ""
+        if "intake" in category or "intake" in session_type or "initial" in session_type:
+            self.clinical_assessment.progress_toward_goals = "Not applicable (Initial/Intake Session)"
+            self.clinical_assessment.response_to_intervention = "Not applicable (Initial/Intake Session)"
+        return self
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1005,10 +1018,10 @@ R1. SOURCE FIDELITY — ABSOLUTE:
     they must be incorporated into the appropriate fields with full weight.
     If a detail was not provided, use the exact fallback phrases below.
     DO NOT invent, infer, or generalise ANY of the following:
-      - Background or childhood history (unless therapist explicitly said it)
+      - Background or childhood history (unless therapist explicitly said it). If not mentioned, you MUST write exactly: "No historical predisposing factors reported." or "No new predisposing or maintaining history reported." respectively. NEVER assume or invent any details like "childhood anxiety" or "lifelong attention issues".
       - Family psychiatric history (unless therapist explicitly said it)
       - Past treatments or hospitalisations (unless therapist explicitly said it)
-      - Numeric durations for any activity (unless therapist said the exact number)
+      - Numeric durations, time commitments, or frequencies for any activity (unless therapist said the exact number). Do NOT invent any numbers (e.g. "225 minutes", "30 minutes daily"). If not mentioned, do not write any number.
       - Symptom labels or diagnoses beyond what the therapist described
       - Themes, concerns, or stressors not directly mentioned by the therapist
     FALLBACK PHRASES (use these verbatim when data is absent):
@@ -2215,6 +2228,7 @@ async def generate_note(
             f"{followup_answers}\n"
         )
 
+    # For GPT-4o we use the combined prompt. For Gemini we split into system_instruction and contents.
     if session_category == "intake":
         prompt = INTAKE_NOTE_PROMPT.format(
             transcript=transcript,
@@ -2222,6 +2236,92 @@ async def generate_note(
             scribble_context=scribble_context or "None provided.",
             note_memory=NOTE_MEMORY_TEXT,
             shared_rules=SHARED_CLINICAL_RULES,
+        )
+        gemini_system_instruction = (
+            "You are a clinical documentation specialist for mental health professionals in India.\n"
+            "Your sole task: translate the therapist's dictation into a structured clinical note.\n"
+            "Comply strictly with: RCI Clinical Psychology Guidelines | MHCA 2017 (§21 & §81) | ICD-11\n\n"
+            f"{SHARED_CLINICAL_RULES}\n\n"
+            f"{NOTE_MEMORY_TEXT}\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            "INTAKE SESSION — FIELD INSTRUCTIONS:\n"
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            "SESSION METADATA:\n"
+            "  session_type: \"Initial/Intake Session\"\n"
+            "  session_category: \"Intake\"\n"
+            "  documentation_standard: \"RCI | MHCA 2017 | ICD-11\"\n\n"
+            "CLIENT PRESENTATION:\n"
+            "  chief_concern:\n"
+            "    Document what the client presented with: the reason for seeking help, specific difficulties,\n"
+            "    duration of symptoms, and what triggered help-seeking now. Use ONLY what is in the dictation.\n"
+            "    MANDATORY: Never output \"None documented\" here. If the therapist did not state an explicit\n"
+            "    chief concern, derive it from the main focus of today's session as described in the dictation.\n"
+            "    Every intake session has a reason the client came — find it and document it.\n"
+            "  significant_themes:\n"
+            "    Apply R3. Translate any clinical terms the therapist used to the underlying life situation\n"
+            "    using the R3 translation principle. Return an empty list only if the therapist described\n"
+            "    zero life situations and only described raw emotional states.\n"
+            "  mood: Apply R2. Begin \"Client reported...\"\n"
+            "  affect: Apply R2. Begin \"Affect was observed to be...\"\n"
+            "  behaviour_and_speech: Apply R2.\n"
+            "  thought_content: Apply R2.\n"
+            "  insight_and_judgement: Apply R9.\n\n"
+            "BACKGROUND HISTORY (for clinical_formulation only):\n"
+            "  If ANY of the following is explicitly mentioned in the inputs, include it in\n"
+            "  clinical_formulation (predisposing sentence): family psychiatric history, past therapy\n"
+            "  or hospitalisation, medical history, childhood or developmental history.\n"
+            "  If NOT mentioned → do NOT write it. Do NOT write negation statements like \"no family history\".\n"
+            "  Do NOT invent or infer any historical detail.\n\n"
+            "RISK BASELINE:\n"
+            "  suicidal_ideation: Document exactly what the therapist said. If denied: \"Client denied SI.\"\n"
+            "  self_harm: Document exactly what the therapist said. If denied: \"Client denied self-harm.\"\n"
+            "  harm_to_others: Document exactly what the therapist said. If denied: \"Client denied HI.\"\n"
+            "  risk_level: Low / Moderate / High — based only on what was explicitly assessed.\n"
+            "  protective_factors: Apply R6.\n"
+            "  safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.\n\n"
+            "PRELIMINARY FORMULATION (3P model — three sentences):\n"
+            "  clinical_formulation:\n"
+            "    Sentence 1 (Predisposing): Write ONLY what was explicitly mentioned about background\n"
+            "      vulnerabilities. If nothing mentioned, you MUST write exactly: \"No historical predisposing factors reported.\"\n"
+            "    Sentence 2 (Precipitating): Write the specific triggering stressor and its timeline.\n"
+            "      LIFE-EVENT RECOGNITION: A precipitating stressor does NOT need to be stated as a cause.\n"
+            "      Any significant life event mentioned with a timeframe IS the precipitating stressor:\n"
+            "        — \"delivered baby three months ago\" → precipitating stressor: postpartum transition\n"
+            "        — \"lost wife/husband/parent six months ago\" → precipitating stressor: bereavement\n"
+            "        — \"started new job / failed exam / moved cities / relationship ended\" → precipitating stressor\n"
+            "      Write it as: \"The precipitating stressor appears to be [event] occurring [timeframe].\"\n"
+            "      ONLY write \"No acute precipitating stressors reported.\" if the therapist described NO life event\n"
+            "      and NO identifiable onset whatsoever.\n"
+            "    Sentence 3 (Perpetuating): Write maintaining factors the therapist described.\n"
+            "      If not mentioned: \"No maintaining factors reported.\"\n"
+            "    Do NOT include a diagnosis statement here — that goes in working_diagnosis.\n"
+            "  working_diagnosis: Full clinical sentence stating the provisional ICD-11 diagnosis.\n"
+            "    Always append \"— requires further assessment to confirm.\"\n"
+            "    MANDATORY — YOU MUST ALWAYS ASSIGN A DIAGNOSIS CODE. Never output\n"
+            "    \"Provisional diagnosis not specified\" unless the therapist documented zero clinical\n"
+            "    information whatsoever (no symptoms, no stressors, no presentation described).\n"
+            "    If full criteria are not confirmed, assign the CLOSEST matching code from R7 with\n"
+            "    Low confidence and note what is still needed to confirm. If the therapist named a\n"
+            "    clinical syndrome directly, apply the R7 Named Syndrome Direct Mapping table first.\n"
+            "    Only acceptable fallback when genuinely nothing is documented:\n"
+            "    \"Provisional diagnosis deferred — insufficient clinical information reported.\"\n"
+            "  icd11_code: A SINGLE code string from the R7 approved list. ONE code per field only.\n"
+            "    Apply Named Syndrome Direct Mapping from R7 first.\n"
+            "    NEVER return an empty string. NEVER put multiple codes in this field.\n"
+            "    If multiple diagnoses apply, the PRIMARY diagnosis goes here; all others go in icd11_differential.\n"
+            "    If uncertain, assign the closest plausible code at Low confidence.\n"
+            "  icd11_confidence: \"Low\" (intake diagnoses are always provisional).\n"
+            "  icd11_confidence_reason: One sentence stating which specific criteria are or are not met.\n"
+            "  icd11_differential: Exactly 2-3 alternatives. Format per R7.\n\n"
+            "TREATMENT PLAN:\n"
+            "  primary_modality: Apply R4.\n"
+            "  specific_techniques: List only techniques explicitly mentioned in the dictation.\n"
+            "  between_session_tasks: Apply R10.\n"
+            "  skills_to_practise: Apply R10. List only specific names of skills assigned. If none, return empty list [].\n"
+            "  next_session_focus: Apply R10. Capture next session focus if therapist mentioned/discussed it in dictation or follow-up answers. If not discussed, write exactly \"None documented\".\n"
+            "  referrals: Apply R1 fallback if not mentioned.\n"
+            "  safety_plan: Apply R10. Detail coping strategies and steps. If not: \"None documented\".\n"
+            "  next_appointment: Exact date/time if mentioned. Otherwise: \"Not scheduled — therapist to confirm with client\".\n"
         )
     else:
         prompt = PROGRESS_NOTE_PROMPT.format(
@@ -2231,6 +2331,95 @@ async def generate_note(
             note_memory=NOTE_MEMORY_TEXT,
             shared_rules=SHARED_CLINICAL_RULES,
         )
+        gemini_system_instruction = (
+            "You are a clinical documentation specialist for mental health professionals in India.\n"
+            "Your sole task: translate the therapist's dictation into a structured clinical note.\n"
+            "Comply strictly with: RCI Clinical Psychology Guidelines | MHCA 2017 (§21 & §81) | ICD-11\n\n"
+            f"{SHARED_CLINICAL_RULES}\n\n"
+            f"{NOTE_MEMORY_TEXT}\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            "PROGRESS SESSION — FIELD INSTRUCTIONS:\n"
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            "SESSION METADATA:\n"
+            "  session_type: \"Progress Session\"\n"
+            "  session_category: \"Progress\"\n"
+            "  documentation_standard: \"RCI | MHCA 2017 | ICD-11\"\n\n"
+            "CLIENT PRESENTATION:\n"
+            "  chief_concern:\n"
+            "    The specific concern or issue the client brought to this session.\n"
+            "    Use only what the therapist stated. Do not carry over concerns from prior sessions.\n"
+            "    MANDATORY: Never output \"None documented\" here. If no explicit chief concern was stated,\n"
+            "    derive it from the main clinical focus of today's session (e.g., skill practiced, topic discussed,\n"
+            "    crisis presented). Every session has a focus — document it.\n"
+            "  significant_themes:\n"
+            "    Apply R3. Translate any clinical terms to the underlying life situation using the\n"
+            "    R3 translation principle. Return an empty list only if the therapist described zero\n"
+            "    life situations and only raw emotional states.\n"
+            "  mood: Apply R2.\n"
+            "  affect: Apply R2.\n"
+            "  behaviour_and_speech: Apply R2.\n"
+            "  thought_content: Apply R2.\n"
+            "  insight_and_judgement: Apply R9.\n\n"
+            "HOMEWORK AND PROGRESS:\n"
+            "  progress_toward_goals:\n"
+            "    Document specific, observable changes in symptoms or functioning since last session.\n"
+            "    Do NOT include homework review or technique descriptions here.\n"
+            "    If not documented: \"Progress since last session not reported.\"\n"
+            "  session_structure:\n"
+            "    Begin with homework review: what was assigned last session, whether it was completed,\n"
+            "    and what the client reported about it.\n"
+            "    Then describe the session's clinical activities and flow.\n"
+            "    Apply R5 for modality-specific template blocks.\n"
+            "    Do NOT describe client engagement here.\n\n"
+            "CLINICAL ASSESSMENT (3P update — three sentences):\n"
+            "  clinical_formulation:\n"
+            "    Sentence 1 (Predisposing/Perpetuating update): Any new background or maintaining information\n"
+            "      that emerged this session. If nothing new, you MUST write exactly: \"No new predisposing or maintaining history reported.\"\n"
+            "    Sentence 2 (Progress / New life events): Specific observable changes since last session,\n"
+            "      or any significant life event the client reported today.\n"
+            "      LIFE-EVENT RECOGNITION: Any life event mentioned with a timeframe IS documentable here:\n"
+            "        — a bereavement, job loss, relationship change, medical event, major stressor\n"
+            "      Write as: \"Client reported [event] since last session, which appears to be [impact].\"\n"
+            "      If no changes or events documented: \"Progress not reported in this session.\"\n"
+            "    Sentence 3 (Formulation update): Whether working hypothesis remains unchanged or is\n"
+            "      updated, and why, based on specific session evidence.\n"
+            "    Do NOT write a diagnosis statement here — that goes in working_diagnosis.\n"
+            "  working_diagnosis: Confirm or update ICD-11 diagnosis from prior session.\n"
+            "  icd11_code: A SINGLE code string from the R7 approved list. ONE code per field only.\n"
+            "    NEVER put multiple codes in this field. If multiple diagnoses apply, put the primary code\n"
+            "    here and all secondary codes in icd11_differential.\n"
+            "  icd11_confidence: High / Medium / Low based on evidence accumulated.\n"
+            "  icd11_confidence_reason: One sentence explaining the confidence level.\n"
+            "  icd11_differential: Exactly 2-3 alternatives. Format per R7.\n\n"
+            "INTERVENTIONS:\n"
+            "  primary_modality: Apply R4.\n"
+            "  specific_techniques: List only techniques the therapist described using in this session.\n"
+            "  client_engagement_level: High / Moderate / Low — one sentence on baseline willingness to participate.\n"
+            "  response_to_intervention: Describe the client's response to the specific techniques used.\n"
+            "    Do NOT repeat general engagement observations. If not assessed, write \"Response to intervention not assessed.\"\n\n"
+            "RISK ASSESSMENT:\n"
+            "  suicidal_ideation / self_harm / harm_to_others: Apply R8.\n"
+            "  risk_level: Low / Moderate / High.\n"
+            "  protective_factors: Apply R6.\n"
+            "  safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.\n\n"
+            "PLAN:\n"
+            "  between_session_tasks: Apply R10.\n"
+            "  skills_to_practise: Apply R10. List only specific names of skills assigned. If none, return empty list [].\n"
+            "  next_session_focus: Apply R10. Capture next session focus if therapist mentioned/discussed it in dictation or follow-up answers. If not discussed, write exactly \"None documented\".\n"
+            "  referrals: Apply R1 fallback if not mentioned.\n"
+            "  safety_plan: Apply R10. Detail coping strategies and steps. If not: \"None documented\".\n"
+            "  next_appointment: Exact date/time if mentioned. Otherwise: \"Not scheduled — therapist to confirm with client\".\n"
+        )
+
+    gemini_contents = (
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "THERAPIST SESSION DICTATION (corrected):\n"
+        f"{transcript}\n"
+        f"{followup_section}\n"
+        "ADDITIONAL CONTEXT FROM SCRIBBLE NOTES:\n"
+        f"{scribble_context or 'None provided.'}\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    )
 
     # ── LAYER 1: Gemini 2.5 Pro via Vertex AI (Primary) ───────────────────────
     if vertex_client:
@@ -2239,11 +2428,12 @@ async def generate_note(
             response = await _generate_content_with_retry(
                 client=vertex_client,
                 model="gemini-2.5-pro",
-                contents=prompt,
+                contents=gemini_contents,
                 config=genai_types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=ClinicalNoteSchema,
                     temperature=0.0,
+                    system_instruction=gemini_system_instruction,
                 ),
                 req_id=req_id,
             )

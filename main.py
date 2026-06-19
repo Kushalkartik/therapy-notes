@@ -2225,7 +2225,24 @@ async def correct_transcript(
             text=prompt_text + "\n\n[No scribble image provided — applying memory dictionary corrections only.]"
         )]
 
-    # ── LAYER 1: Gemini 2.5 Flash via Vertex AI ──────────────────────────────
+    # ── LAYER 1: Gemini 2.5 Flash via Google AI Studio (Primary) ─────────────
+    if studio_client:
+        try:
+            logger.info(f"[{req_id}] Call 1: Trying Gemini 2.5 Flash (AI Studio)...")
+            response = await _generate_content_with_retry(
+                client=studio_client,
+                model="gemini-2.5-flash",
+                contents=contents,
+                config=GEMINI_CORRECTION_CONFIG,
+                req_id=req_id
+            )
+            result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
+            logger.info(f"[{req_id}] Gemini 2.5 Flash (AI Studio) Correction Success | {len(result.corrections_made)} corrections")
+            return result
+        except Exception as exc_studio:
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash (AI Studio) correction failed: {exc_studio}. Trying Vertex AI fallback...")
+
+    # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Fallback) ───────────────────
     v_client = await _get_vertex_client()
     if v_client:
         try:
@@ -2238,10 +2255,10 @@ async def correct_transcript(
                 req_id=req_id
             )
             result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
-            logger.info(f"[{req_id}] Gemini 2.5 Flash Correction Success | {len(result.corrections_made)} corrections")
+            logger.info(f"[{req_id}] Gemini 2.5 Flash (Vertex AI) Correction Success | {len(result.corrections_made)} corrections")
             return result
         except Exception as exc_flash:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash correction failed: {exc_flash}. Trying GPT-4o fallback...")
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash (Vertex AI) correction failed: {exc_flash}. Trying GPT-4o fallback...")
 
     # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:
@@ -2330,7 +2347,22 @@ async def check_completeness(
         except Exception as exc_gh:
             logger.warning(f"[{req_id}] GPT-4o completeness failed: {exc_gh}. Trying Flash fallback...")
 
-    # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Fallback) ───────────────────
+    # ── LAYER 2: Gemini 2.5 Flash via Google AI Studio (Fallback) ────────────
+    if studio_client:
+        try:
+            logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (AI Studio) fallback...")
+            response = await _generate_content_with_retry(
+                client=studio_client,
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config=GEMINI_COMPLETENESS_CONFIG,
+                req_id=req_id
+            )
+            return _parse_gemini_response(response.text, CompletenessCheckSchema)
+        except Exception as exc_studio:
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash (AI Studio) completeness failed: {exc_studio}. Trying Vertex AI fallback...")
+
+    # ── LAYER 3: Gemini 2.5 Flash via Vertex AI (Fallback) ───────────────────
     v_client = await _get_vertex_client()
     if v_client:
         try:
@@ -2344,7 +2376,7 @@ async def check_completeness(
             )
             return _parse_gemini_response(response.text, CompletenessCheckSchema)
         except Exception as exc_flash:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash completeness failed: {exc_flash}.")
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash (Vertex AI) completeness failed: {exc_flash}.")
 
     logger.error(f"[{req_id}] All completeness checks failed. Defaulting to complete=False.")
     return CompletenessCheckSchema(missing_elements=[], questions=[], completeness_score=70)
@@ -2564,7 +2596,37 @@ async def generate_note(
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     )
 
-    # ── LAYER 1: Gemini 2.5 Pro via Vertex AI (Primary) ───────────────────────
+    # ── LAYER 1: Gemini 2.5 Pro via Google AI Studio (Primary) ────────────────
+    if studio_client:
+        try:
+            logger.info(f"[{req_id}] Call 3: Trying Gemini 2.5 Pro (AI Studio)...")
+            response = await _generate_content_with_retry(
+                client=studio_client,
+                model="gemini-2.5-pro",
+                contents=gemini_contents,
+                config=genai_types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=ClinicalNoteSchema,
+                    temperature=0.0,
+                    system_instruction=gemini_system_instruction,
+                ),
+                req_id=req_id,
+            )
+            raw_text = response.text
+            if not raw_text:
+                raise ValueError("Empty response text from Gemini 2.5 Pro.")
+            # Strip markdown block wraps if present
+            raw_text = re.sub(r"^```json\s*", "", raw_text, flags=re.MULTILINE)
+            raw_text = re.sub(r"\s*```$", "", raw_text, flags=re.MULTILINE)
+            
+            note = ClinicalNoteSchema.model_validate_json(raw_text)
+            note.formatted_note = compile_emr_note(note)
+            logger.info(f"[{req_id}] Gemini 2.5 Pro (AI Studio) note generation Success.")
+            return note
+        except Exception as exc_studio:
+            logger.warning(f"[{req_id}] Gemini 2.5 Pro (AI Studio) note generation failed: {exc_studio}. Trying Vertex AI fallback...")
+
+    # ── LAYER 2: Gemini 2.5 Pro via Vertex AI (Fallback) ──────────────────────
     v_client = await _get_vertex_client()
     if v_client:
         try:
@@ -2590,10 +2652,10 @@ async def generate_note(
             
             note = ClinicalNoteSchema.model_validate_json(raw_text)
             note.formatted_note = compile_emr_note(note)
-            logger.info(f"[{req_id}] Gemini 2.5 Pro note generation Success.")
+            logger.info(f"[{req_id}] Gemini 2.5 Pro (Vertex AI) note generation Success.")
             return note
         except Exception as exc_gemini:
-            logger.warning(f"[{req_id}] Gemini 2.5 Pro note generation failed: {exc_gemini}. Trying Layer 2...")
+            logger.warning(f"[{req_id}] Gemini 2.5 Pro (Vertex AI) note generation failed: {exc_gemini}. Trying Layer 3...")
 
     # ── LAYER 2: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:

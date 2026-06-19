@@ -57,6 +57,7 @@ from datetime import datetime, timezone
 from dotenv import load_dotenv
 import google.genai as genai
 from google.genai import types as genai_types
+from anthropic import AsyncAnthropicVertex
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
 
 
@@ -107,6 +108,7 @@ GCP_LOCATION   = (os.getenv("GCP_LOCATION", "asia-south1") or "").strip().strip(
 
 vertex_client = None
 studio_client = None
+anthropic_vertex_client = None
 
 if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
     logger.info(f"Initializing Vertex AI client (Project: {GCP_PROJECT_ID}, Location: {GCP_LOCATION})...")
@@ -119,6 +121,17 @@ if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
         )
     except Exception as e:
         logger.error(f"Failed to initialize Vertex AI client: {e}")
+
+    # Initialize Anthropic Vertex client (Default to us-east5 if location is global/india)
+    anthropic_region = "us-east5" if GCP_LOCATION in ("global", "asia-south1", "asia-south2") else GCP_LOCATION
+    logger.info(f"Initializing Anthropic Vertex AI client (Project: {GCP_PROJECT_ID}, Region: {anthropic_region})...")
+    try:
+        anthropic_vertex_client = AsyncAnthropicVertex(
+            project_id=GCP_PROJECT_ID,
+            region=anthropic_region,
+        )
+    except Exception as e:
+        logger.error(f"Failed to initialize Anthropic Vertex client: {e}")
 
 if GEMINI_KEY:
     logger.info("Initializing Google AI Studio client...")
@@ -2084,41 +2097,35 @@ async def generate_note(
             shared_rules=SHARED_CLINICAL_RULES,
         )
 
-    # ── LAYER 1: Gemini 1.5 Pro 002 via Vertex AI (Primary — $300 credits) ────────
-    if vertex_client:
+    # ── LAYER 1: Claude Haiku 4.5 via Vertex AI (Primary) ───────────────────
+    if anthropic_vertex_client:
         try:
-            logger.info(f"[{req_id}] Call 3: Trying Gemini 1.5 Pro 002 (Vertex AI)...")
-            response = await _generate_content_with_retry(
-                client=vertex_client,
-                model="gemini-1.5-pro-002",
-                contents=prompt,
-                config=GEMINI_NOTE_CONFIG,
-                req_id=req_id
+            logger.info(f"[{req_id}] Call 3: Trying Claude Haiku 4.5 (Vertex AI)...")
+            tool_definition = {
+                "name": "save_clinical_note",
+                "description": "Save the compiled clinical note matching the schema.",
+                "input_schema": ClinicalNoteSchema.model_json_schema(),
+            }
+            response = await anthropic_vertex_client.messages.create(
+                model="claude-haiku-4-5@20251001",
+                max_tokens=4000,
+                messages=[
+                    {"role": "user", "content": prompt}
+                ],
+                tools=[tool_definition],
+                tool_choice={"type": "tool", "name": "save_clinical_note"}
             )
-            note = _parse_gemini_response(response.text, ClinicalNoteSchema)
+            tool_use_block = next((block for block in response.content if block.type == "tool_use"), None)
+            if not tool_use_block:
+                raise ValueError("Claude did not invoke the save_clinical_note tool.")
+            note = ClinicalNoteSchema.model_validate(tool_use_block.input)
             note.formatted_note = compile_emr_note(note)
+            logger.info(f"[{req_id}] Claude Haiku 4.5 note generation Success.")
             return note
-        except Exception as exc_pro:
-            logger.warning(f"[{req_id}] Gemini 1.5 Pro 002 note generation failed: {exc_pro}. Trying Layer 2...")
+        except Exception as exc_claude:
+            logger.warning(f"[{req_id}] Claude Haiku 4.5 note generation failed: {exc_claude}. Trying Layer 2...")
 
-    # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Secondary — $300 credits) ────────
-    if vertex_client:
-        try:
-            logger.info(f"[{req_id}] Call 3: Trying Gemini 2.5 Flash (Vertex AI)...")
-            response = await _generate_content_with_retry(
-                client=vertex_client,
-                model="gemini-2.5-flash",
-                contents=prompt,
-                config=GEMINI_NOTE_CONFIG,
-                req_id=req_id
-            )
-            note = _parse_gemini_response(response.text, ClinicalNoteSchema)
-            note.formatted_note = compile_emr_note(note)
-            return note
-        except Exception as exc_flash:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash note generation failed: {exc_flash}. Trying Layer 3...")
-
-    # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
+    # ── LAYER 2: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:
         try:
             logger.info(f"[{req_id}] Call 3: Trying GPT-4o fallback...")

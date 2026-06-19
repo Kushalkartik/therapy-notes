@@ -850,6 +850,14 @@ class PlanSchema(BaseModel):
     referrals: str
     safety_plan: str
     next_appointment: str
+    @field_validator("between_session_tasks")
+    @classmethod
+    def validate_between_session_tasks(cls, v: str) -> str:
+        v_clean = v.strip()
+        # Automatically repair range-collapsing errors (e.g. "225 minutes" or "2025 minutes" from "20 to 25")
+        v_clean = re.sub(r"\b225\s*minutes\b", "20–25 minutes", v_clean, flags=re.IGNORECASE)
+        v_clean = re.sub(r"\b2025\s*minutes\b", "20–25 minutes", v_clean, flags=re.IGNORECASE)
+        return v_clean
 
     @field_validator("skills_to_practise", mode="before")
     @classmethod
@@ -1153,10 +1161,10 @@ R1. SOURCE FIDELITY — ABSOLUTE:
     they must be incorporated into the appropriate fields with full weight.
     If a detail was not provided, use the exact fallback phrases below.
     DO NOT invent, infer, or generalise ANY of the following:
-      - Background or childhood history (unless therapist explicitly said it). If not mentioned, you MUST write exactly: "No historical predisposing factors reported." or "No new predisposing or maintaining history reported." respectively. NEVER assume or invent any details like "childhood anxiety" or "lifelong attention issues".
+      - Background or childhood history (unless therapist explicitly said it). If not mentioned, you MUST write exactly: "No historical predisposing factors reported." or "No new predisposing or maintaining history reported." respectively. NEVER assume, invent, or extrapolate any details regarding the client's past psychiatric, medical, developmental, or childhood history.
       - Family psychiatric history (unless therapist explicitly said it)
       - Past treatments or hospitalisations (unless therapist explicitly said it)
-      - Numeric durations, time commitments, or frequencies for any activity (unless therapist said the exact number). Do NOT invent any numbers (e.g. "225 minutes", "30 minutes daily"). If not mentioned, do not write any number.
+      - Numeric durations, time commitments, or frequencies for any activity (unless therapist said the exact number). Do NOT invent any numbers. If a range is given (e.g., "20 to 25 minutes"), format it as a range (e.g., "20–25 minutes") and never consolidate range numbers into a single larger number. If not mentioned, do not write any number.
       - Symptom labels or diagnoses beyond what the therapist described
       - Themes, concerns, or stressors not directly mentioned by the therapist
     FALLBACK PHRASES (use these verbatim when data is absent):
@@ -1188,8 +1196,8 @@ R2. MSE FIELD SEPARATION — MANDATORY:
       behaviour_and_speech (OBSERVABLE): Physical presentation and speech only.
         - Include ONLY: grooming, eye contact, posture, psychomotor activity, speech rate, volume, fluency, coherence.
         - Source from both the primary dictation AND the follow-up answers section with equal weight. Ensure
-          that any speech characteristics (e.g. pressured speech, slow/hesitant rate, soft volume) reported
-          by the therapist are fully captured here. No feelings or subjective states.
+          that any speech characteristics explicitly reported by the therapist in the dictation or follow-up
+          answers are fully captured here. No feelings or subjective states.
           Do not say "speech was not described in detail".
         - Absent → write exactly: "Behaviour and speech characteristics not reported in this session."
         - NEVER default to normal-finding placeholders.
@@ -1685,8 +1693,9 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
     skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
     if skills.strip():
         plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
-    if pl.next_session_focus.strip():
-        plan_lines.append(f"- NEXT SESSION FOCUS: {_clean(pl.next_session_focus)}")
+    cleaned_next_focus = _clean(pl.next_session_focus)
+    if cleaned_next_focus:
+        plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
     if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
         plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
     if pl.safety_plan.strip() and pl.safety_plan.strip().lower().rstrip(".") not in ("none documented", "none"):

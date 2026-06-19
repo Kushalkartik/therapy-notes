@@ -500,6 +500,19 @@ class ClientPresentationSchema(BaseModel):
     @classmethod
     def validate_mood(cls, v: str) -> str:
         v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = (
+            "mood not documented",
+            "not documented in this session",
+            "not explicitly documented",
+            "not assessed",
+            "not reported",
+            "not observed",
+            "none documented",
+        )
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Client's mood not reported in this session."
+
         if not v_clean.lower().startswith("client reported"):
             if v_clean.lower().startswith("reported"):
                 return "Client " + v_clean
@@ -523,10 +536,11 @@ class ClientPresentationSchema(BaseModel):
             "not assessed",
             "not reported",
             "not observed",
+            "none documented",
         )
         if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
             # Normalise to the canonical fallback phrase
-            return "Affect not documented in this session."
+            return "Affect not assessed in this session."
         
         # Strip trailing periods inside the raw string to prevent duplication
         v_clean = v_clean.rstrip(".")
@@ -549,6 +563,46 @@ class ClientPresentationSchema(BaseModel):
         first_char = v_clean[0].lower() if v_clean else ""
         rest = v_clean[1:] if len(v_clean) > 1 else ""
         return f"Affect was observed to be {first_char}{rest}."
+
+    @field_validator("behaviour_and_speech")
+    @classmethod
+    def validate_behaviour_and_speech(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = (
+            "behavioural observations and speech characteristics not documented",
+            "behavioural observations and speech not documented",
+            "behaviour and speech characteristics not reported",
+            "behaviour and speech not reported",
+            "not documented in this session",
+            "not explicitly documented",
+            "not assessed",
+            "not reported",
+            "not observed",
+            "none documented",
+        )
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Behaviour and speech characteristics not reported in this session."
+        return v_clean
+
+    @field_validator("insight_and_judgement")
+    @classmethod
+    def validate_insight_and_judgement(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = (
+            "consent discussion not documented",
+            "insight and judgement not assessed",
+            "not documented in this session",
+            "not explicitly documented",
+            "not assessed",
+            "not reported",
+            "not observed",
+            "none documented",
+        )
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Insight and judgement not assessed in this session."
+        return v_clean
 
     @field_validator("significant_themes", mode="before")
     @classmethod
@@ -591,6 +645,47 @@ class ClinicalAssessmentSchema(BaseModel):
             return "Provisional diagnosis not specified in this session — requires clinician review."
         return v_clean
 
+    @field_validator("progress_toward_goals")
+    @classmethod
+    def validate_progress_toward_goals(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = (
+            "progress since last session not explicitly documented",
+            "progress not explicitly documented",
+            "not documented in this session",
+            "not explicitly documented",
+            "not assessed",
+            "not reported",
+            "not observed",
+            "none documented",
+            "not applicable",
+            "not applicable at this stage",
+        )
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Progress since last session not reported."
+        return v_clean
+
+    @field_validator("response_to_intervention")
+    @classmethod
+    def validate_response_to_intervention(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = (
+            "response to intervention not assessed",
+            "not documented in this session",
+            "not explicitly documented",
+            "not assessed",
+            "not reported",
+            "not observed",
+            "none documented",
+            "not applicable",
+            "not applicable at this stage",
+        )
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Response to intervention not assessed."
+        return v_clean
+
     @field_validator("icd11_differential", mode="before")
     @classmethod
     def validate_icd11_differential(cls, v):
@@ -621,6 +716,15 @@ class PlanSchema(BaseModel):
     @classmethod
     def validate_skills_to_practise(cls, v):
         return coerce_list_from_string(v)
+
+    @field_validator("next_session_focus")
+    @classmethod
+    def validate_next_session_focus(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        if not v_clean or lower_v in ("", "none", "n/a", "none documented", "not documented"):
+            return "None documented"
+        return v_clean
 
 
 class ClinicalNoteSchema(BaseModel):
@@ -895,6 +999,10 @@ CLINICAL RULES:
 R1. SOURCE FIDELITY — ABSOLUTE:
     Every value in every JSON field must be derived exclusively from the
     therapist's dictation, the follow-up answers, or the scribble context.
+    FOLLOW-UP ANSWERS EQUAL WEIGHT: Follow-up answers have equal standing to the
+    primary dictation. When details are supplied in the follow-up answers
+    (especially details about client's speech, affect, safety, or next session focus),
+    they must be incorporated into the appropriate fields with full weight.
     If a detail was not provided, use the exact fallback phrases below.
     DO NOT invent, infer, or generalise ANY of the following:
       - Background or childhood history (unless therapist explicitly said it)
@@ -908,25 +1016,34 @@ R1. SOURCE FIDELITY — ABSOLUTE:
       - Missing appointment → "Not scheduled — therapist to confirm with client"
       - Missing referral → "No referrals indicated at this time"
       - Missing medication note → "No medication changes noted"
-      - Missing MSE observation → "Not assessed in this session"
+      - Missing mood → "Client's mood not reported in this session."
+      - Missing affect → "Affect not assessed in this session."
+      - Missing behaviour and speech → "Behaviour and speech characteristics not reported in this session."
+      - Missing thought content → "No specific thought content reported in this session."
+      - Missing insight and judgement → "Insight and judgement not assessed in this session."
+      - Missing progress toward goals → "Progress since last session not reported."
+      - Missing response to intervention → "Response to intervention not assessed."
       - formatted_note → set to empty string ""
 
 R2. MSE FIELD SEPARATION — MANDATORY:
     Each MSE field captures a DISTINCT, non-overlapping category. Source ONLY
-    from what the therapist explicitly described:
+    from what the therapist explicitly described in the dictation or follow-up answers:
       mood (SUBJECTIVE): Client's own reported emotional state.
         - Begin exactly with: "Client reported..."
         - Write ONLY what the client said about their feelings. No inference.
-        - Absent → write exactly: "Client's mood not explicitly reported in this session."
+        - Absent → write exactly: "Client's mood not reported in this session."
       affect (OBJECTIVE): Therapist's direct visual observation of emotional expression.
         - Begin exactly with: "Affect was observed to be..."
         - Permitted terms ONLY: euthymic / dysphoric / anxious / irritable / labile / flat / restricted / bright / tearful.
-        - Absent → write exactly: "Affect not documented in this session."
+        - Absent → write exactly: "Affect not assessed in this session."
         - Must NOT repeat what the client said (mood). Must NOT infer from mood.
       behaviour_and_speech (OBSERVABLE): Physical presentation and speech only.
         - Include ONLY: grooming, eye contact, posture, psychomotor activity, speech rate, volume, fluency, coherence.
-        - Source ONLY from explicit therapist descriptions. No feelings or subjective states.
-        - Absent → write exactly: "Behavioural observations and speech not documented in this session."
+        - Source from both the primary dictation AND the follow-up answers section with equal weight. Ensure
+          that any speech characteristics (e.g. pressured speech, slow/hesitant rate, soft volume) reported
+          by the therapist are fully captured here. No feelings or subjective states.
+          Do not say "speech was not described in detail".
+        - Absent → write exactly: "Behaviour and speech characteristics not reported in this session."
         - NEVER default to normal-finding placeholders.
         - CRITICAL: NEVER write engagement, motivation, cooperativeness, or willingness to participate
           here. If the therapist said "he was engaged / motivated / cooperative" — that goes ONLY
@@ -1030,15 +1147,20 @@ R8. RISK AND SAFETY (MHCA 2017 §21):
 R9. INSIGHT AND CONSENT:
     insight_and_judgement: Describe only what was explicitly observed or discussed.
     Consent/capacity: Include only if explicitly discussed in this session.
-    Intake default if not discussed: "Consent discussion not documented in this session."
-    Progress default if not discussed: "Informed consent previously established; capacity to participate confirmed."
+    Intake default if not discussed: "Insight and judgement not assessed in this session."
+    Progress default if not discussed: "Insight and judgement not assessed in this session."
 
-R10. BETWEEN-SESSION TASKS:
-    Document only tasks explicitly assigned by the therapist in the dictation.
-    Translate spoken descriptions to clinical language — but NEVER invent a specific
-    numeric duration (minutes, hours, repetitions) unless the therapist stated the
-    exact number. Describe tasks qualitatively if no number was given.
-    If no task was assigned → write "None documented".
+R10. TREATMENT PLAN FIELDS — NON-REDUNDANT:
+    between_session_tasks: Describe specific homework tasks assigned qualitatively. If none → "None documented".
+    skills_to_practise: List only the specific names of therapeutic skills/exercises assigned for home practice
+      (e.g. ["Thought Record"]). Do not write full descriptive paragraphs here. If none → return empty list [].
+    safety_plan: Detail the specific coping strategies, contacts, or steps discussed. Do not repeat risk levels.
+      If none discussed → "None documented".
+    next_session_focus: What to work on in the next appointment. If therapist explicitly discussed/stated it
+      in the dictation or follow-up answers, capture it. If genuinely not discussed or mentioned,
+      write exactly "None documented". Do not hallucinate next session plans.
+    referrals: Apply R1 fallback if not mentioned.
+    next_appointment: Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".
 
 R11. CLINICAL VOCABULARY:
     Translate conversational spoken language to formal psychiatric terminology.
@@ -1111,7 +1233,7 @@ RISK BASELINE:
 PRELIMINARY FORMULATION (3P model — three sentences):
   clinical_formulation:
     Sentence 1 (Predisposing): Write ONLY what was explicitly mentioned about background
-      vulnerabilities. If nothing mentioned: "Predisposing factors not documented — to be explored."
+      vulnerabilities. If nothing mentioned: "No historical predisposing factors reported."
     Sentence 2 (Precipitating): Write the specific triggering stressor and its timeline.
       LIFE-EVENT RECOGNITION: A precipitating stressor does NOT need to be stated as a cause.
       Any significant life event mentioned with a timeframe IS the precipitating stressor:
@@ -1119,10 +1241,10 @@ PRELIMINARY FORMULATION (3P model — three sentences):
         — "lost wife/husband/parent six months ago" → precipitating stressor: bereavement
         — "started new job / failed exam / moved cities / relationship ended" → precipitating stressor
       Write it as: "The precipitating stressor appears to be [event] occurring [timeframe]."
-      ONLY write "Precipitating stressor not documented" if the therapist described NO life event
+      ONLY write "No acute precipitating stressors reported." if the therapist described NO life event
       and NO identifiable onset whatsoever.
     Sentence 3 (Perpetuating): Write maintaining factors the therapist described.
-      If not mentioned: "Perpetuating factors not documented."
+      If not mentioned: "No maintaining factors reported."
     Do NOT include a diagnosis statement here — that goes in working_diagnosis.
   working_diagnosis: Full clinical sentence stating the provisional ICD-11 diagnosis.
     Always append "— requires further assessment to confirm."
@@ -1133,7 +1255,7 @@ PRELIMINARY FORMULATION (3P model — three sentences):
     Low confidence and note what is still needed to confirm. If the therapist named a
     clinical syndrome directly, apply the R7 Named Syndrome Direct Mapping table first.
     Only acceptable fallback when genuinely nothing is documented:
-    "Provisional diagnosis deferred — insufficient clinical information documented."
+    "Provisional diagnosis deferred — insufficient clinical information reported."
   icd11_code: A SINGLE code string from the R7 approved list. ONE code per field only.
     Apply Named Syndrome Direct Mapping from R7 first.
     NEVER return an empty string. NEVER put multiple codes in this field.
@@ -1147,11 +1269,10 @@ TREATMENT PLAN:
   primary_modality: Apply R4.
   specific_techniques: List only techniques explicitly mentioned in the dictation.
   between_session_tasks: Apply R10.
-  skills_to_practise: List only skills the therapist explicitly mentioned assigning.
-    If none mentioned: "None documented".
-  next_session_focus: What the therapist said they will cover next. If not mentioned: "None documented".
+  skills_to_practise: Apply R10. List only specific names of skills assigned. If none, return empty list [].
+  next_session_focus: Apply R10. Capture next session focus if therapist mentioned/discussed it in dictation or follow-up answers. If not discussed, write exactly "None documented".
   referrals: Apply R1 fallback if not mentioned.
-  safety_plan: Detail only if explicitly discussed. If not: "None documented".
+  safety_plan: Apply R10. Detail coping strategies and steps. If not: "None documented".
   next_appointment: Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 """.strip()
@@ -1205,7 +1326,7 @@ HOMEWORK AND PROGRESS:
   progress_toward_goals:
     Document specific, observable changes in symptoms or functioning since last session.
     Do NOT include homework review or technique descriptions here.
-    If not documented: "Progress since last session not explicitly documented."
+    If not documented: "Progress since last session not reported."
   session_structure:
     Begin with homework review: what was assigned last session, whether it was completed,
     and what the client reported about it.
@@ -1216,13 +1337,13 @@ HOMEWORK AND PROGRESS:
 CLINICAL ASSESSMENT (3P update — three sentences):
   clinical_formulation:
     Sentence 1 (Predisposing/Perpetuating update): Any new background or maintaining information
-      that emerged this session. If nothing new: "No new predisposing or perpetuating information documented."
+      that emerged this session. If nothing new: "No new predisposing or maintaining history reported."
     Sentence 2 (Progress / New life events): Specific observable changes since last session,
       or any significant life event the client reported today.
       LIFE-EVENT RECOGNITION: Any life event mentioned with a timeframe IS documentable here:
         — a bereavement, job loss, relationship change, medical event, major stressor
       Write as: "Client reported [event] since last session, which appears to be [impact]."
-      If no changes or events documented: "Progress not explicitly documented in this dictation."
+      If no changes or events documented: "Progress not reported in this session."
     Sentence 3 (Formulation update): Whether working hypothesis remains unchanged or is
       updated, and why, based on specific session evidence.
     Do NOT write a diagnosis statement here — that goes in working_diagnosis.
@@ -1239,7 +1360,7 @@ INTERVENTIONS:
   specific_techniques: List only techniques the therapist described using in this session.
   client_engagement_level: High / Moderate / Low — one sentence on baseline willingness to participate.
   response_to_intervention: Describe the client's response to the specific techniques used.
-    Do NOT repeat general engagement observations.
+    Do NOT repeat general engagement observations. If not assessed, write "Response to intervention not assessed."
 
 RISK ASSESSMENT:
   suicidal_ideation / self_harm / harm_to_others: Apply R8.
@@ -1249,10 +1370,10 @@ RISK ASSESSMENT:
 
 PLAN:
   between_session_tasks: Apply R10.
-  skills_to_practise: Only skills the therapist explicitly assigned. If none: "None documented".
-  next_session_focus: What the therapist said to cover next. If not mentioned: "None documented".
+  skills_to_practise: Apply R10. List only specific names of skills assigned. If none, return empty list [].
+  next_session_focus: Apply R10. Capture next session focus if therapist mentioned/discussed it in dictation or follow-up answers. If not discussed, write exactly "None documented".
   referrals: Apply R1 fallback if not mentioned.
-  safety_plan: Detail only if explicitly discussed. If not: "None documented".
+  safety_plan: Apply R10. Detail coping strategies and steps. If not: "None documented".
   next_appointment: Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 """.strip()
@@ -1280,6 +1401,8 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
     ASSESSMENT_PLACEHOLDERS = {
         "none documented", "not applicable", "not applicable at this stage",
         "not reported in session summary", "n/a", "",
+        "progress since last session not reported",
+        "response to intervention not assessed",
     }
 
     def _is_assessment_placeholder(text: str) -> bool:
@@ -1318,15 +1441,27 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
         
     mse_lines = []
-    if p.mood.strip() and p.mood.strip() != "Client's mood not explicitly reported in this session.":
+    if p.mood.strip() and p.mood.strip() not in (
+        "Client's mood not explicitly reported in this session.",
+        "Client's mood not reported in this session."
+    ):
         mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
-    if p.affect.strip() and p.affect.strip() != "Affect not documented in this session.":
+    if p.affect.strip() and p.affect.strip() not in (
+        "Affect not documented in this session.",
+        "Affect not assessed in this session."
+    ):
         mse_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
-    if p.behaviour_and_speech.strip() and p.behaviour_and_speech.strip() != "Behavioural observations and speech characteristics not documented in this session.":
+    if p.behaviour_and_speech.strip() and p.behaviour_and_speech.strip() not in (
+        "Behavioural observations and speech characteristics not documented in this session.",
+        "Behaviour and speech characteristics not reported in this session."
+    ):
         mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
     if p.thought_content.strip() and p.thought_content.strip() != "No specific thought content reported in this session.":
         mse_lines.append(f"  * Thought Content: {_clean(p.thought_content)}")
-    if p.insight_and_judgement.strip() and p.insight_and_judgement.strip() != "Consent discussion not documented in this session.":
+    if p.insight_and_judgement.strip() and p.insight_and_judgement.strip() not in (
+        "Consent discussion not documented in this session.",
+        "Insight and judgement not assessed in this session."
+    ):
         mse_lines.append(f"  * Insight & Judgement: {_clean(p.insight_and_judgement)}")
         
     if mse_lines:
@@ -2101,7 +2236,8 @@ async def generate_note(
     if vertex_client:
         try:
             logger.info(f"[{req_id}] Call 3: Trying Gemini 2.5 Pro (Vertex AI)...")
-            response = vertex_client.models.generate_content(
+            response = await _generate_content_with_retry(
+                client=vertex_client,
                 model="gemini-2.5-pro",
                 contents=prompt,
                 config=genai_types.GenerateContentConfig(
@@ -2109,6 +2245,7 @@ async def generate_note(
                     response_schema=ClinicalNoteSchema,
                     temperature=0.0,
                 ),
+                req_id=req_id,
             )
             raw_text = response.text
             if not raw_text:

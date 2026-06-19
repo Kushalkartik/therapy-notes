@@ -104,32 +104,74 @@ if credentials_json_str:
         logger.error(f"Failed to write GOOGLE_APPLICATION_CREDENTIALS_JSON: {e}")
 
 GCP_PROJECT_ID = (os.getenv("GCP_PROJECT_ID", "therapy-notes") or "").strip().strip('"').strip("'")
-GCP_LOCATION   = (os.getenv("GCP_LOCATION", "asia-south1") or "").strip().strip('"').strip("'")
+GCP_LOCATION   = (os.getenv("GCP_LOCATION", "us-central1") or "").strip().strip('"').strip("'")
 
-vertex_client = None
-studio_client = None
+# ── Multi-Region Vertex AI Client Pool ───────────────────────────────────────
+# Each GCP region has INDEPENDENT quota buckets. Rotating across regions
+# multiplies effective QPM by the number of healthy regions — no extra cost.
+# Gemini 2.5 Flash/Pro are available in all these regions.
+_VERTEX_REGIONS = [
+    "us-central1",
+    "us-east4",
+    "europe-west4",
+    "us-west4",
+]
+
+vertex_client        = None   # Primary client (backward compat)
+studio_client        = None
 anthropic_vertex_client = None
 
-if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
-    logger.info(f"Initializing Vertex AI client (Project: {GCP_PROJECT_ID}, Location: {GCP_LOCATION})...")
-    try:
-        vertex_client = genai.Client(
-            vertexai=True,
-            project=GCP_PROJECT_ID,
-            location=GCP_LOCATION,
-            http_options={"httpx_async_client": httpx.AsyncClient()}
-        )
-    except Exception as e:
-        logger.error(f"Failed to initialize Vertex AI client: {e}")
+_vertex_pool: list  = []      # All regional clients
+_vertex_pool_idx    = 0       # Round-robin counter (protected by lock)
+_vertex_pool_lock   = asyncio.Lock()
 
-    # Initialize Anthropic Vertex client (Default to us-east5 if location is global/india)
-    anthropic_region = "us-east5" if GCP_LOCATION in ("global", "asia-south1", "asia-south2") else GCP_LOCATION
-    logger.info(f"Initializing Anthropic Vertex AI client (Project: {GCP_PROJECT_ID}, Region: {anthropic_region})...")
+async def _get_vertex_client():
+    """
+    Returns the next Vertex AI client in round-robin order across regions.
+    Falls back to the primary vertex_client if the pool is empty.
+    This spreads QPM load across regions, multiplying effective rate limit capacity.
+    """
+    global _vertex_pool_idx
+    if not _vertex_pool:
+        return vertex_client   # Fallback to primary
+    async with _vertex_pool_lock:
+        client = _vertex_pool[_vertex_pool_idx % len(_vertex_pool)]
+        _vertex_pool_idx += 1
+    return client
+
+if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+    logger.info(f"Initializing Vertex AI multi-region client pool (Project: {GCP_PROJECT_ID})...")
+    try:
+        for region in _VERTEX_REGIONS:
+            try:
+                c = genai.Client(
+                    vertexai=True,
+                    project=GCP_PROJECT_ID,
+                    location=region,
+                    http_options={"httpx_async_client": httpx.AsyncClient()}
+                )
+                _vertex_pool.append(c)
+                logger.info(f"  ✓ Vertex AI client ready: {region}")
+            except Exception as e:
+                logger.warning(f"  ✗ Vertex AI client failed for {region}: {e}")
+
+        if _vertex_pool:
+            vertex_client = _vertex_pool[0]   # Primary = first healthy region
+            logger.info(f"Vertex AI pool: {len(_vertex_pool)} regions active")
+        else:
+            logger.error("All Vertex AI regions failed to initialize.")
+    except Exception as e:
+        logger.error(f"Failed to initialize Vertex AI client pool: {e}")
+
+
+
+    # Initialize Anthropic Vertex client (supported regions: us-east5, us-central1)
     try:
         anthropic_vertex_client = AsyncAnthropicVertex(
             project_id=GCP_PROJECT_ID,
-            region=anthropic_region,
+            region="us-east5",
         )
+        logger.info("Anthropic Vertex AI client ready: us-east5")
     except Exception as e:
         logger.error(f"Failed to initialize Anthropic Vertex client: {e}")
 
@@ -2175,11 +2217,12 @@ async def correct_transcript(
         )]
 
     # ── LAYER 1: Gemini 2.5 Flash via Vertex AI ──────────────────────────────
-    if vertex_client:
+    v_client = await _get_vertex_client()
+    if v_client:
         try:
             logger.info(f"[{req_id}] Call 1: Trying Gemini 2.5 Flash (Vertex AI)...")
             response = await _generate_content_with_retry(
-                client=vertex_client,
+                client=v_client,
                 model="gemini-2.5-flash",
                 contents=contents,
                 config=GEMINI_CORRECTION_CONFIG,
@@ -2279,11 +2322,12 @@ async def check_completeness(
             logger.warning(f"[{req_id}] GPT-4o completeness failed: {exc_gh}. Trying Flash fallback...")
 
     # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Fallback) ───────────────────
-    if vertex_client:
+    v_client = await _get_vertex_client()
+    if v_client:
         try:
             logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (Vertex AI) fallback...")
             response = await _generate_content_with_retry(
-                client=vertex_client,
+                client=v_client,
                 model="gemini-2.5-flash",
                 contents=prompt,
                 config=GEMINI_COMPLETENESS_CONFIG,
@@ -2512,11 +2556,12 @@ async def generate_note(
     )
 
     # ── LAYER 1: Gemini 2.5 Pro via Vertex AI (Primary) ───────────────────────
-    if vertex_client:
+    v_client = await _get_vertex_client()
+    if v_client:
         try:
             logger.info(f"[{req_id}] Call 3: Trying Gemini 2.5 Pro (Vertex AI)...")
             response = await _generate_content_with_retry(
-                client=vertex_client,
+                client=v_client,
                 model="gemini-2.5-pro",
                 contents=gemini_contents,
                 config=genai_types.GenerateContentConfig(

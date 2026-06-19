@@ -2097,33 +2097,32 @@ async def generate_note(
             shared_rules=SHARED_CLINICAL_RULES,
         )
 
-    # ── LAYER 1: Claude Haiku 4.5 via Vertex AI (Primary) ───────────────────
-    if anthropic_vertex_client:
+    # ── LAYER 1: Gemini 2.5 Pro via Vertex AI (Primary) ───────────────────────
+    if vertex_client:
         try:
-            logger.info(f"[{req_id}] Call 3: Trying Claude Haiku 4.5 (Vertex AI)...")
-            tool_definition = {
-                "name": "save_clinical_note",
-                "description": "Save the compiled clinical note matching the schema.",
-                "input_schema": ClinicalNoteSchema.model_json_schema(),
-            }
-            response = await anthropic_vertex_client.messages.create(
-                model="claude-haiku-4-5@20251001",
-                max_tokens=4000,
-                messages=[
-                    {"role": "user", "content": prompt}
-                ],
-                tools=[tool_definition],
-                tool_choice={"type": "tool", "name": "save_clinical_note"}
+            logger.info(f"[{req_id}] Call 3: Trying Gemini 2.5 Pro (Vertex AI)...")
+            response = vertex_client.models.generate_content(
+                model="gemini-2.5-pro",
+                contents=prompt,
+                config=genai_types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=ClinicalNoteSchema,
+                    temperature=0.0,
+                ),
             )
-            tool_use_block = next((block for block in response.content if block.type == "tool_use"), None)
-            if not tool_use_block:
-                raise ValueError("Claude did not invoke the save_clinical_note tool.")
-            note = ClinicalNoteSchema.model_validate(tool_use_block.input)
+            raw_text = response.text
+            if not raw_text:
+                raise ValueError("Empty response text from Gemini 2.5 Pro.")
+            # Strip markdown block wraps if present
+            raw_text = re.sub(r"^```json\s*", "", raw_text, flags=re.MULTILINE)
+            raw_text = re.sub(r"\s*```$", "", raw_text, flags=re.MULTILINE)
+            
+            note = ClinicalNoteSchema.model_validate_json(raw_text)
             note.formatted_note = compile_emr_note(note)
-            logger.info(f"[{req_id}] Claude Haiku 4.5 note generation Success.")
+            logger.info(f"[{req_id}] Gemini 2.5 Pro note generation Success.")
             return note
-        except Exception as exc_claude:
-            logger.warning(f"[{req_id}] Claude Haiku 4.5 note generation failed: {exc_claude}. Trying Layer 2...")
+        except Exception as exc_gemini:
+            logger.warning(f"[{req_id}] Gemini 2.5 Pro note generation failed: {exc_gemini}. Trying Layer 2...")
 
     # ── LAYER 2: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:

@@ -2268,10 +2268,20 @@ async def check_completeness(
         session_type_rules=session_type_rules,
     )
 
-    # ── LAYER 1: Gemini 2.5 Flash via Vertex AI ──────────────────────────────
+    # ── LAYER 1: GPT-4o via GitHub Models (Primary for completeness) ──────────
+    # Call 1 already uses Flash. Using GPT-4o here avoids hitting Flash twice
+    # in rapid succession, which triggers 429 RESOURCE_EXHAUSTED errors.
+    if GITHUB_TOKEN:
+        try:
+            logger.info(f"[{req_id}] Call 2: Trying GPT-4o (GitHub Models)...")
+            return await call_github_models(prompt, CompletenessCheckSchema, req_id)
+        except Exception as exc_gh:
+            logger.warning(f"[{req_id}] GPT-4o completeness failed: {exc_gh}. Trying Flash fallback...")
+
+    # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Fallback) ───────────────────
     if vertex_client:
         try:
-            logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (Vertex AI)...")
+            logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (Vertex AI) fallback...")
             response = await _generate_content_with_retry(
                 client=vertex_client,
                 model="gemini-2.5-flash",
@@ -2281,15 +2291,7 @@ async def check_completeness(
             )
             return _parse_gemini_response(response.text, CompletenessCheckSchema)
         except Exception as exc_flash:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash completeness failed: {exc_flash}. Trying GPT-4o fallback...")
-
-    # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
-    if GITHUB_TOKEN:
-        try:
-            logger.info(f"[{req_id}] Call 2: Trying GPT-4o fallback...")
-            return await call_github_models(prompt, CompletenessCheckSchema, req_id)
-        except Exception as exc_gh:
-            logger.error(f"[{req_id}] GPT-4o completeness fallback failed: {exc_gh}")
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash completeness failed: {exc_flash}.")
 
     logger.error(f"[{req_id}] All completeness checks failed. Defaulting to complete=False.")
     return CompletenessCheckSchema(missing_elements=[], questions=[], completeness_score=70)

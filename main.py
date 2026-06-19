@@ -1288,7 +1288,7 @@ R10. TREATMENT PLAN FIELDS — NON-REDUNDANT:
     next_appointment: Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".
 
 R11. CLINICAL VOCABULARY — DEFER TO CLINICAL REGISTER ENGINE:
-    The Clinical Register Engine (injected above as {note_memory}) is the PRIMARY vocabulary authority.
+    The Clinical Register Engine (injected separately into this prompt) is the PRIMARY vocabulary authority.
     Apply all word-level substitutions from its Section 1 before writing any field.
     Observe all banned term lists from its Section 2.
     Use only permitted affect terms from its Section 3.

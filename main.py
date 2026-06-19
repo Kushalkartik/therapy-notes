@@ -2174,24 +2174,7 @@ async def correct_transcript(
             text=prompt_text + "\n\n[No scribble image provided — applying memory dictionary corrections only.]"
         )]
 
-    # ── LAYER 1: Gemini 1.5 Pro 002 via Vertex AI (Primary — $300 credits) ────────
-    if vertex_client:
-        try:
-            logger.info(f"[{req_id}] Call 1: Trying Gemini 1.5 Pro 002 (Vertex AI)...")
-            response = await _generate_content_with_retry(
-                client=vertex_client,
-                model="gemini-1.5-pro-002",
-                contents=contents,
-                config=GEMINI_CORRECTION_CONFIG,
-                req_id=req_id
-            )
-            result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
-            logger.info(f"[{req_id}] Gemini 1.5 Pro 002 Correction Success | {len(result.corrections_made)} corrections")
-            return result
-        except Exception as exc_pro:
-            logger.warning(f"[{req_id}] Gemini 1.5 Pro 002 correction failed: {exc_pro}. Trying Layer 2...")
-
-    # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Secondary — $300 credits) ────────
+    # ── LAYER 1: Gemini 2.5 Flash via Vertex AI ──────────────────────────────
     if vertex_client:
         try:
             logger.info(f"[{req_id}] Call 1: Trying Gemini 2.5 Flash (Vertex AI)...")
@@ -2206,7 +2189,7 @@ async def correct_transcript(
             logger.info(f"[{req_id}] Gemini 2.5 Flash Correction Success | {len(result.corrections_made)} corrections")
             return result
         except Exception as exc_flash:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash correction failed: {exc_flash}. Trying Layer 3...")
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash correction failed: {exc_flash}. Trying GPT-4o fallback...")
 
     # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:
@@ -2285,22 +2268,7 @@ async def check_completeness(
         session_type_rules=session_type_rules,
     )
 
-    # ── LAYER 1: Gemini 1.5 Pro 002 via Vertex AI (Primary — $300 credits) ────────
-    if vertex_client:
-        try:
-            logger.info(f"[{req_id}] Call 2: Trying Gemini 1.5 Pro 002 (Vertex AI)...")
-            response = await _generate_content_with_retry(
-                client=vertex_client,
-                model="gemini-1.5-pro-002",
-                contents=prompt,
-                config=GEMINI_COMPLETENESS_CONFIG,
-                req_id=req_id
-            )
-            return _parse_gemini_response(response.text, CompletenessCheckSchema)
-        except Exception as exc_pro:
-            logger.warning(f"[{req_id}] Gemini 1.5 Pro 002 completeness failed: {exc_pro}. Trying Layer 2...")
-
-    # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Secondary — $300 credits) ────────
+    # ── LAYER 1: Gemini 2.5 Flash via Vertex AI ──────────────────────────────
     if vertex_client:
         try:
             logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (Vertex AI)...")
@@ -2313,7 +2281,7 @@ async def check_completeness(
             )
             return _parse_gemini_response(response.text, CompletenessCheckSchema)
         except Exception as exc_flash:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash completeness failed: {exc_flash}. Trying Layer 3...")
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash completeness failed: {exc_flash}. Trying GPT-4o fallback...")
 
     # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:

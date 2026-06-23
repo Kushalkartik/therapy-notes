@@ -74,12 +74,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger("therapy_notes_api")
 
-GEMINI_KEY    = (os.getenv("GEMINI_API_KEY")    or "").strip().strip('"').strip("'") or None
 SARVAM_KEY    = (os.getenv("SARVAM_API_KEY")    or "").strip().strip('"').strip("'") or None
 GROQ_KEY      = (os.getenv("GROQ_API_KEY")      or "").strip().strip('"').strip("'") or None
 GITHUB_TOKEN  = (os.getenv("GITHUB_TOKEN")      or "").strip().strip('"').strip("'") or None
-if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS") and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON") and not GEMINI_KEY:
-    raise RuntimeError("Neither GOOGLE_APPLICATION_CREDENTIALS nor GEMINI_API_KEY is set. Add at least one to .env")
+if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS") and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON"):
+    raise RuntimeError("GOOGLE_APPLICATION_CREDENTIALS is not set. Add it to .env")
 if not SARVAM_KEY:
     raise RuntimeError("SARVAM_API_KEY not set. Add it to .env")
 if not GROQ_KEY:
@@ -118,7 +117,6 @@ _VERTEX_REGIONS = [
 ]
 
 vertex_client        = None   # Primary client (backward compat)
-studio_client        = None
 anthropic_vertex_client = None
 
 _vertex_pool: list  = []      # All regional clients
@@ -175,15 +173,7 @@ if os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
     except Exception as e:
         logger.error(f"Failed to initialize Anthropic Vertex client: {e}")
 
-if GEMINI_KEY:
-    logger.info("Initializing Google AI Studio client...")
-    try:
-        studio_client = genai.Client(
-            api_key=GEMINI_KEY,
-            http_options={"httpx_async_client": httpx.AsyncClient()}
-        )
-    except Exception as e:
-        logger.error(f"Failed to initialize AI Studio client: {e}")
+# Google AI Studio client initialization removed to route all calls through Vertex AI pool.
 
 # Resolve ffmpeg and ffprobe paths dynamically (prefer system path on Linux/Railway)
 import shutil
@@ -2136,10 +2126,11 @@ def is_transient_error(exception: Exception) -> bool:
     retry=retry_if_exception(is_transient_error),
     reraise=True,
     before_sleep=lambda retry_state: logger.warning(
-        f"Gemini API call failed with transient error: {retry_state.outcome.exception()}. Retrying in {retry_state.next_action.sleep:.1f}s..."
+        f"Gemini API call failed with transient error: {retry_state.outcome.exception()}. Retrying with next client from pool in {retry_state.next_action.sleep:.1f}s..."
     )
 )
-async def _generate_content_with_retry(client, model: str, contents, config, req_id: str):
+async def _generate_content_with_retry(model: str, contents, config, req_id: str):
+    client = await _get_vertex_client()
     if not client:
         raise RuntimeError(f"Gemini client not initialized for model: {model}")
     return await client.aio.models.generate_content(
@@ -2254,30 +2245,11 @@ async def correct_transcript(
             text=prompt_text + "\n\n[No scribble image provided — applying memory dictionary corrections only.]"
         )]
 
-    # ── LAYER 1: Gemini 2.5 Flash via Google AI Studio (Primary) ─────────────
-    if studio_client:
-        try:
-            logger.info(f"[{req_id}] Call 1: Trying Gemini 2.5 Flash (AI Studio)...")
-            response = await _generate_content_with_retry(
-                client=studio_client,
-                model="gemini-2.5-flash",
-                contents=contents,
-                config=GEMINI_CORRECTION_CONFIG,
-                req_id=req_id
-            )
-            result = _parse_gemini_response(response.text, ScribbleCorrectionSchema)
-            logger.info(f"[{req_id}] Gemini 2.5 Flash (AI Studio) Correction Success | {len(result.corrections_made)} corrections")
-            return result
-        except Exception as exc_studio:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash (AI Studio) correction failed: {exc_studio}. Trying Vertex AI fallback...")
-
-    # ── LAYER 2: Gemini 2.5 Flash via Vertex AI (Fallback) ───────────────────
-    v_client = await _get_vertex_client()
-    if v_client:
+    # ── LAYER 1: Gemini 2.5 Flash via Vertex AI (Primary) ───────────────────
+    if _vertex_pool or vertex_client:
         try:
             logger.info(f"[{req_id}] Call 1: Trying Gemini 2.5 Flash (Vertex AI)...")
             response = await _generate_content_with_retry(
-                client=v_client,
                 model="gemini-2.5-flash",
                 contents=contents,
                 config=GEMINI_CORRECTION_CONFIG,
@@ -2289,7 +2261,7 @@ async def correct_transcript(
         except Exception as exc_flash:
             logger.warning(f"[{req_id}] Gemini 2.5 Flash (Vertex AI) correction failed: {exc_flash}. Trying GPT-4o fallback...")
 
-    # ── LAYER 3: GPT-4o (Fallback) ───────────────────────────────────────────
+    # ── LAYER 2: GPT-4o (Fallback) ───────────────────────────────────────────
     if GITHUB_TOKEN:
         try:
             logger.info(f"[{req_id}] Call 1: Trying GPT-4o fallback...")
@@ -2366,38 +2338,11 @@ async def check_completeness(
         session_type_rules=session_type_rules,
     )
 
-    # ── LAYER 1: GPT-4o via GitHub Models (Primary for completeness) ──────────
-    # Call 1 already uses Flash. Using GPT-4o here avoids hitting Flash twice
-    # in rapid succession, which triggers 429 RESOURCE_EXHAUSTED errors.
-    if GITHUB_TOKEN:
+    # ── LAYER 1: Gemini 2.5 Flash via Vertex AI (Primary) ───────────────────
+    if _vertex_pool or vertex_client:
         try:
-            logger.info(f"[{req_id}] Call 2: Trying GPT-4o (GitHub Models)...")
-            return await call_github_models(prompt, CompletenessCheckSchema, req_id)
-        except Exception as exc_gh:
-            logger.warning(f"[{req_id}] GPT-4o completeness failed: {exc_gh}. Trying Flash fallback...")
-
-    # ── LAYER 2: Gemini 2.5 Flash via Google AI Studio (Fallback) ────────────
-    if studio_client:
-        try:
-            logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (AI Studio) fallback...")
+            logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (Vertex AI)...")
             response = await _generate_content_with_retry(
-                client=studio_client,
-                model="gemini-2.5-flash",
-                contents=prompt,
-                config=GEMINI_COMPLETENESS_CONFIG,
-                req_id=req_id
-            )
-            return _parse_gemini_response(response.text, CompletenessCheckSchema)
-        except Exception as exc_studio:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash (AI Studio) completeness failed: {exc_studio}. Trying Vertex AI fallback...")
-
-    # ── LAYER 3: Gemini 2.5 Flash via Vertex AI (Fallback) ───────────────────
-    v_client = await _get_vertex_client()
-    if v_client:
-        try:
-            logger.info(f"[{req_id}] Call 2: Trying Gemini 2.5 Flash (Vertex AI) fallback...")
-            response = await _generate_content_with_retry(
-                client=v_client,
                 model="gemini-2.5-flash",
                 contents=prompt,
                 config=GEMINI_COMPLETENESS_CONFIG,
@@ -2405,7 +2350,15 @@ async def check_completeness(
             )
             return _parse_gemini_response(response.text, CompletenessCheckSchema)
         except Exception as exc_flash:
-            logger.warning(f"[{req_id}] Gemini 2.5 Flash (Vertex AI) completeness failed: {exc_flash}.")
+            logger.warning(f"[{req_id}] Gemini 2.5 Flash (Vertex AI) completeness failed: {exc_flash}. Trying GPT-4o fallback...")
+
+    # ── LAYER 2: GPT-4o via GitHub Models (Fallback) ─────────────────────────
+    if GITHUB_TOKEN:
+        try:
+            logger.info(f"[{req_id}] Call 2: Trying GPT-4o (GitHub Models)...")
+            return await call_github_models(prompt, CompletenessCheckSchema, req_id)
+        except Exception as exc_gh:
+            logger.error(f"[{req_id}] GPT-4o completeness failed: {exc_gh}")
 
     logger.error(f"[{req_id}] All completeness checks failed. Defaulting to complete=False.")
     return CompletenessCheckSchema(missing_elements=[], questions=[], completeness_score=70)
@@ -2989,38 +2942,10 @@ async def generate_note_pass_3a(
     system_instruction = _build_xml_system_instruction(session_category)
     gemini_contents = _build_gemini_contents(transcript, followup_section, scribble_context)
 
-    if studio_client:
-        try:
-            logger.info(f"[{req_id}] Pass 3A: Trying Gemini 2.5 Flash (AI Studio)...")
-            response = await _generate_content_with_retry(
-                client=studio_client,
-                model="gemini-2.5-flash",
-                contents=gemini_contents,
-                config=genai_types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=ClinicalNoteSchema,
-                    temperature=0.0,
-                    system_instruction=system_instruction,
-                ),
-                req_id=req_id,
-            )
-            raw_text = response.text
-            if not raw_text:
-                raise ValueError("Empty response from Flash.")
-            raw_text = re.sub(r"^```json\s*", "", raw_text, flags=re.MULTILINE)
-            raw_text = re.sub(r"\s*```$",       "", raw_text, flags=re.MULTILINE)
-            draft = ClinicalNoteSchema.model_validate_json(raw_text)
-            logger.info(f"[{req_id}] Pass 3A: Flash draft complete.")
-            return draft
-        except Exception as exc:
-            logger.warning(f"[{req_id}] Pass 3A Flash (AI Studio) failed: {exc}")
-
-    v_client = await _get_vertex_client()
-    if v_client:
+    if _vertex_pool or vertex_client:
         try:
             logger.info(f"[{req_id}] Pass 3A: Trying Gemini 2.5 Flash (Vertex AI)...")
             response = await _generate_content_with_retry(
-                client=v_client,
                 model="gemini-2.5-flash",
                 contents=gemini_contents,
                 config=genai_types.GenerateContentConfig(
@@ -3110,47 +3035,17 @@ async def generate_note_pass_3b(
             shared_rules=SHARED_CLINICAL_RULES,
         )
 
-    # ── LAYER 1: Gemini 2.5 Pro via AI Studio ────────────────────────────────
-    if studio_client:
-        try:
-            logger.info(f"[{req_id}] Pass 3B: Trying Gemini 2.5 Pro (AI Studio)...")
-            response = await _generate_content_with_retry(
-                client=studio_client,
-                model="gemini-2.5-pro",
-                contents=contents_for_pro,
-                config=genai_types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=ClinicalNoteSchema,
-                    temperature=0.0,
-                    system_instruction=system_for_pro,
-                ),
-                req_id=req_id,
-            )
-            raw_text = response.text
-            if not raw_text:
-                raise ValueError("Empty response from Pro (AI Studio).")
-            raw_text = re.sub(r"^```json\s*", "", raw_text, flags=re.MULTILINE)
-            raw_text = re.sub(r"\s*```$",       "", raw_text, flags=re.MULTILINE)
-            note = ClinicalNoteSchema.model_validate_json(raw_text)
-            note = clean_hallucinated_history(note, transcript, scribble_context, followup_answers)
-            note.formatted_note = compile_emr_note(note)
-            logger.info(f"[{req_id}] Pass 3B: Gemini 2.5 Pro (AI Studio) success.")
-            return note
-        except Exception as exc:
-            logger.warning(f"[{req_id}] Pass 3B Pro (AI Studio) failed: {exc}. Trying Vertex AI...")
-
-    # ── LAYER 2: Gemini 2.5 Pro via Vertex AI ────────────────────────────────
-    v_client = await _get_vertex_client()
-    if v_client:
+    # ── LAYER 1: Gemini 2.5 Pro via Vertex AI ────────────────────────────────
+    if _vertex_pool or vertex_client:
         try:
             logger.info(f"[{req_id}] Pass 3B: Trying Gemini 2.5 Pro (Vertex AI)...")
+            response_schema_param = None if draft_note is not None else ClinicalNoteSchema
             response = await _generate_content_with_retry(
-                client=v_client,
                 model="gemini-2.5-pro",
                 contents=contents_for_pro,
                 config=genai_types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    response_schema=ClinicalNoteSchema,
+                    response_schema=response_schema_param,
                     temperature=0.0,
                     system_instruction=system_for_pro,
                 ),

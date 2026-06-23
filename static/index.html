@@ -889,6 +889,7 @@
             // Phase 2 clarification cache
             transcript: '',
             scribbleContext: '',
+            draftNoteJson: null,
 
             // New states for edit mode & print
             isEditing: false,
@@ -1255,6 +1256,7 @@
                     // Stash Phase 1 outputs to memory for Phase 2 complete-note
                     state.transcript = data.english_transcript;
                     state.scribbleContext = data.scribble_context;
+                    state.draftNoteJson = data.draft_note_json;
                     
                     renderQuestions(data.questions);
                     
@@ -1324,6 +1326,9 @@
             formData.append('custom_vocab', state.customVocab);
             formData.append('follow_up_text', answersString);
             formData.append('session_category', sessionCategoryInput.value);
+            if (state.draftNoteJson) {
+                formData.append('draft_note_json', state.draftNoteJson);
+            }
 
             showLoading();
 
@@ -2159,6 +2164,7 @@
             state.customVocab = '';
             state.transcript = '';
             state.scribbleContext = '';
+            state.draftNoteJson = null;
             state.isEditing = false;
             state.note = null;
             state.generationTimestamp = '';

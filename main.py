@@ -540,7 +540,7 @@ SECTION 1 — LAY TERM → CLINICAL EQUIVALENT (apply throughout all fields):
 
 SECTION 2 — BANNED TERMS BY FIELD (do NOT use these words in the specified field):
 ──────────────────────────────────────────────────────────────────────
-  mood field:        BANNED: "depressed" as diagnosis label, "a great deal of", "a lot of",
+  mood field:        BANNED: "depressed" as diagnosis label, "defeated", "demotivated", "a great deal of", "a lot of",
                              "many", "some", "feeling sad", "feeling bad", "feeling good"
                      REQUIRED: Begin with "Client reported..." + clinical descriptor
   affect field:      BANNED: "sounding X", "seems X", "appears to feel X", "looking X",
@@ -2391,16 +2391,31 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
     """
     raw_inputs = (transcript + " " + (scribble or "") + " " + (followup or "")).lower()
     
-    # Validate clinical formulation sentence 1
+    # Validate clinical formulation sentence 1 (Predisposing)
     formulation = note.clinical_assessment.clinical_formulation
     sentences = re.split(r'(?<=[.!?])\s+', formulation)
     if sentences:
         predisposing_sentence = sentences[0]
-        history_indicators = ["childhood", "history of", "family", "medical history", "prior", "previous", "developmental", "past psychiatric"]
-        if any(word in predisposing_sentence.lower() for word in history_indicators):
-            inputs_have_history = any(w in raw_inputs for w in ["childhood", "family", "medical", "prior", "previous", "history"])
-            if not inputs_have_history:
-                logger.warning("Detected hallucinated predisposing history in clinical_formulation. Overwriting with fallback.")
+        predisposing_lower = predisposing_sentence.lower()
+        
+        # Check childhood history
+        if "childhood" in predisposing_lower or "child difficulties" in predisposing_lower:
+            if "childhood" not in raw_inputs and "child" not in raw_inputs:
+                logger.warning("Detected hallucinated childhood history in clinical_formulation. Overwriting.")
+                sentences[0] = "No historical predisposing factors reported."
+                note.clinical_assessment.clinical_formulation = " ".join(sentences)
+                
+        # Check family history
+        elif "family" in predisposing_lower and any(w in predisposing_lower for w in ["history", "psychiatric", "mental", "illness", "disorder"]):
+            if not any(w in raw_inputs for w in ["family history", "family psychiatric", "family mental", "parents had", "mother", "father", "brother", "sister"]):
+                logger.warning("Detected hallucinated family history in clinical_formulation. Overwriting.")
+                sentences[0] = "No historical predisposing factors reported."
+                note.clinical_assessment.clinical_formulation = " ".join(sentences)
+                
+        # Check past therapy / psychiatric history
+        elif any(w in predisposing_lower for w in ["psychiatric history", "past therapy", "prior treatment", "previous treatment", "medication history"]):
+            if not any(w in raw_inputs for w in ["past therapy", "previous therapy", "psychiatric history", "prior treatment", "medication", "hospital", "psychiatrist"]):
+                logger.warning("Detected hallucinated past treatment history in clinical_formulation. Overwriting.")
                 sentences[0] = "No historical predisposing factors reported."
                 note.clinical_assessment.clinical_formulation = " ".join(sentences)
                 
@@ -2408,10 +2423,21 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
     if note.client_presentation.significant_themes:
         cleaned_themes = []
         for theme in note.client_presentation.significant_themes:
-            if any(w in theme.lower() for w in ["childhood", "history", "family", "medical", "prior", "previous"]):
-                inputs_have_history = any(w in raw_inputs for w in ["childhood", "family", "medical", "prior", "previous", "history"])
-                if not inputs_have_history:
-                    logger.warning(f"Detected hallucinated significant theme: '{theme}'. Removing from themes.")
+            theme_lower = theme.lower()
+            # If the theme claims childhood history
+            if "childhood" in theme_lower:
+                if "childhood" not in raw_inputs and "child" not in raw_inputs:
+                    logger.warning(f"Removing hallucinated childhood theme: '{theme}'")
+                    continue
+            # If the theme claims family history
+            elif "family" in theme_lower and any(w in theme_lower for w in ["history", "background"]):
+                if not any(w in raw_inputs for w in ["family history", "family psychiatric", "family mental", "parents had", "mother", "father", "brother", "sister"]):
+                    logger.warning(f"Removing hallucinated family history theme: '{theme}'")
+                    continue
+            # If the theme claims past treatment history
+            elif any(w in theme_lower for w in ["past therapy", "prior treatment", "psychiatric history"]):
+                if not any(w in raw_inputs for w in ["past therapy", "previous therapy", "psychiatric history", "prior treatment", "medication", "hospital", "psychiatrist"]):
+                    logger.warning(f"Removing hallucinated past treatment theme: '{theme}'")
                     continue
             cleaned_themes.append(theme)
         note.client_presentation.significant_themes = cleaned_themes

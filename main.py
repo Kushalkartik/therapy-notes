@@ -2580,6 +2580,73 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
     return note
 
 
+def _general_repair_collapsed_ranges(text: str) -> str:
+    """
+    Programmatically detects and repairs collapsed range numbers in duration contexts
+    (e.g., '225 minutes' -> '20–25 minutes', '3045 minutes' -> '30–45 minutes').
+    """
+    if not text:
+        return text
+
+    import re
+
+    def replacer(match):
+        num_str = match.group(1)
+        suffix = match.group(2)
+        n = len(num_str)
+        
+        # Try to parse as a collapsed range
+        if n == 3:
+            # e.g., "225" -> 20 and 25; "115" -> 10 and 15
+            d1 = int(num_str[0])
+            d23 = int(num_str[1:])
+            start = d1 * 10
+            end = d23
+            if start < end and (end - start) <= 15:
+                return f"{start}–{end}{suffix}"
+        elif n == 4:
+            # e.g., "2025" -> 20 and 25; "3045" -> 30 and 45; "1015" -> 10 and 15
+            d12 = int(num_str[:2])
+            d34 = int(num_str[2:])
+            start = d12
+            end = d34
+            if start < end and (end - start) <= 25:
+                return f"{start}–{end}{suffix}"
+                
+        return match.group(0)
+
+    # Match 3 or 4 digit numbers followed by minutes/min/hours/hrs suffixes
+    pattern = r"\b(\d{3,4})(\s*(?:minutes?|min|hours?|hrs)\b)"
+    return re.sub(pattern, replacer, text, flags=re.IGNORECASE)
+
+
+def _repair_note_ranges(note: ClinicalNoteSchema) -> ClinicalNoteSchema:
+    """Traverse all free-text fields in ClinicalNoteSchema and repair range collapses."""
+    # 1. client_presentation
+    note.client_presentation.chief_concern = _general_repair_collapsed_ranges(note.client_presentation.chief_concern)
+    note.client_presentation.mood = _general_repair_collapsed_ranges(note.client_presentation.mood)
+    note.client_presentation.affect = _general_repair_collapsed_ranges(note.client_presentation.affect)
+    note.client_presentation.behaviour_and_speech = _general_repair_collapsed_ranges(note.client_presentation.behaviour_and_speech)
+    note.client_presentation.thought_content = _general_repair_collapsed_ranges(note.client_presentation.thought_content)
+    note.client_presentation.insight_and_judgement = _general_repair_collapsed_ranges(note.client_presentation.insight_and_judgement)
+    
+    # 2. clinical_assessment
+    note.clinical_assessment.clinical_formulation = _general_repair_collapsed_ranges(note.clinical_assessment.clinical_formulation)
+    note.clinical_assessment.working_diagnosis = _general_repair_collapsed_ranges(note.clinical_assessment.working_diagnosis)
+    note.clinical_assessment.progress_toward_goals = _general_repair_collapsed_ranges(note.clinical_assessment.progress_toward_goals)
+    note.clinical_assessment.response_to_intervention = _general_repair_collapsed_ranges(note.clinical_assessment.response_to_intervention)
+    
+    # 3. intervention_log
+    note.intervention_log.session_structure = _general_repair_collapsed_ranges(note.intervention_log.session_structure)
+    
+    # 4. plan
+    note.plan.between_session_tasks = _general_repair_collapsed_ranges(note.plan.between_session_tasks)
+    note.plan.safety_plan = _general_repair_collapsed_ranges(note.plan.safety_plan)
+    note.plan.next_session_focus = _general_repair_collapsed_ranges(note.plan.next_session_focus)
+    
+    return note
+
+
 
 
 
@@ -2782,6 +2849,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
         "work on discipline" -> "adhere to structured daily routines and behavioral scheduling"
         "reduce academic pressure" -> "implement cognitive reframing of academic stressors"
         "engage in sports activity, engage in physical activity" -> consolidate into "participate in structured physical activity (sports)"
+      DURATION LOGIC: If a time commitment/duration is stated (e.g. "20-25 minutes daily"), associate it ONLY with logical, timed activities (such as physical activity, meditation, or breathing exercises). Do NOT associate it with overall states or untimed tasks like daily routines or sleep hygiene (e.g. do not write "adhere to routines for 20-25 minutes").
       CRITICAL: Only include tasks EXPLICITLY mentioned by the therapist. Never add generic tasks
       like "practice breathing" unless the therapist said so. If none → "None documented."
       Reproduce exact durations, frequencies, or specifics as given. Do NOT invent or alter any number.
@@ -3219,6 +3287,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     <mse_field name="insight_and_judgement">
       Describe only what was explicitly observed or discussed. Consent/capacity: Include only if explicitly discussed in this session.
       Absent or not discussed: write exactly "Insight and judgement not assessed in this session."
+      MANDATORY: Do NOT write circular AI boilerplate like "judgement appears intact as evidenced by his decision to seek therapy". If judgement was not formally assessed, write exactly the absent phrase above.
     </mse_field>
   </rule>
 
@@ -3232,6 +3301,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
   <rule id="R3" name="SESSION_STRUCTURE">
     Write neutral clinical prose about what actually happened in the session.
     Do NOT describe client engagement or emotional response here.
+    SPECIFICITY: Do NOT use vague placeholders like "a daily activity was recommended". Explicitly name the specific activity recommendations discussed (e.g. "daily physical activity and sleep scheduling").
     If a named structured modality was used, add ONLY the template block for that specific modality:
       MI:   "Stage of change: [value or Not documented]. Change talk: [present/Not documented]. Commitment: [value or Not documented]."
       CBT:  "Cognitive distortion identified: [value or Not documented]. Alternative thought: [value or Not documented]."
@@ -3248,6 +3318,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     - Clinical formulations (precipitating and perpetuating factors) must only be derived from stressors and maintaining factors explicitly described in the transcript.
     - Any observations in behaviour_and_speech or affect must logically align with the reported session context. Do not invent contradictory behaviors or affect states not supported by the transcript.
     - NUMERICAL RANGE INTEGRITY: If the transcript contains number pairs representing ranges (e.g., 'twenty twenty-five minutes', '20 to 25 minutes'), format them as standard range text (e.g., '20–25 minutes'). Never collapse range numbers into a single large number (like '225 minutes').
+    - CLINICAL TERMINOLOGY BANS: Do NOT use layperson emotional labels like 'defeated', 'demotivated', or 'anxious and dysphoric state' as a clinical mood or symptom summary. Translate these colloquialisms into clinical terms (e.g. 'demoralized mood', 'depressive symptoms', 'elevated anxiety').
   </rule>
 </clinical_rules>
 """
@@ -3647,6 +3718,9 @@ async def generate_note(
 
     # Apply programmatic de-hallucination overrides for childhood/history leakage
     note = clean_hallucinated_history(note, transcript, scribble_context, followup_answers)
+
+    # Apply programmatic range-collapse corrections across all text fields
+    note = _repair_note_ranges(note)
 
     # Compile the final EMR Copy block
     note.formatted_note = compile_emr_note(note)

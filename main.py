@@ -2865,12 +2865,30 @@ def _build_xml_system_instruction(session_category: str) -> str:
   </rule>
 
   <rule id="R11" name="CLINICAL_VOCABULARY">
-    Translate all conversational spoken language to formal psychiatric terminology.
+    Translate all conversational spoken language to formal psychiatric/psychological EMR terminology.
     Use third person throughout. Never "I", "you", or "we".
     Every JSON field value must be a complete clinical sentence, not a tag or fragment.
-    Do not use vague qualifiers: "some", "various", "certain", "a number of" unless the therapist
-    used those exact words. Replace with specific named items or omit.
-    CLINICAL TRANSLATION: If the therapist uses informal or non-clinical terms to describe actions, homework, or techniques, you MUST translate them into professional equivalents (e.g. "self-introspection" -> "cognitive self-monitoring", "breathing exercise" -> "guided relaxation breathing").
+    Do not use vague qualifiers: "some", "various", "certain", "a number of" unless the therapist used those exact words.
+    
+    <clinical_translation_classes>
+      CLINICAL TRANSLATION MANDATE: You are required to translate informal spoken language into formal clinical prose using these four Translation Classes. This is NOT factual fabrication (which remains forbidden):
+      
+      1. BEHAVIORAL SPECIFICITY (For Plan/Tasks):
+         - Never write abstract character or personality traits (e.g. "discipline", "laziness", "stubbornness") as homework tasks. Translate them into specific behavioral routine actions.
+         - Examples: "work on discipline" -> "adhere to structured daily routines and behavioral scheduling"; "laziness" -> "psychomotor retardation / reduced energy levels".
+         
+      2. CLINICAL REGISTER (For Mood/Formulation/Themes):
+         - Translate subjective emotional slang and colloquial expressions used by the therapist into standardized psychiatric descriptors.
+         - Examples: "feeling defeated/hopeless" -> "demoralized or dysphoric mood state"; "stressed out" -> "experiencing significant psychosocial distress".
+         
+      3. OBJECTIVE DEFENSE MAPPING (For Engagement):
+         - Translate counselor descriptions of client skepticism or lack of openness into objective, clinically neutral presentation styles.
+         - Examples: "skeptical/reluctant" -> "guarded presentation or initial hesitancy to disclose"; "not very open" -> "presented with guarded clinical engagement".
+         
+      4. EVIDENCE-BASED MODALITY MAPPING (For Interventions):
+         - Map loose descriptions of therapist actions into formal, evidence-based modality techniques.
+         - Examples: "breathing exercise" -> "guided relaxation breathing training"; "introspection / thinking about it" -> "cognitive self-monitoring".
+    </clinical_translation_classes>
   </rule>
 
   <rule id="R12" name="SECURITY">
@@ -3318,7 +3336,26 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     - Clinical formulations (precipitating and perpetuating factors) must only be derived from stressors and maintaining factors explicitly described in the transcript.
     - Any observations in behaviour_and_speech or affect must logically align with the reported session context. Do not invent contradictory behaviors or affect states not supported by the transcript.
     - NUMERICAL RANGE INTEGRITY: If the transcript contains number pairs representing ranges (e.g., 'twenty twenty-five minutes', '20 to 25 minutes'), format them as standard range text (e.g., '20–25 minutes'). Never collapse range numbers into a single large number (like '225 minutes').
-    - CLINICAL TERMINOLOGY BANS: Do NOT use layperson emotional labels like 'defeated', 'demotivated', or 'anxious and dysphoric state' as a clinical mood or symptom summary. Translate these colloquialisms into clinical terms (e.g. 'demoralized mood', 'depressive symptoms', 'elevated anxiety').
+    
+    <clinical_translation_classes>
+      CLINICAL TRANSLATION MANDATE: You are required to translate informal spoken language into formal clinical prose using these four Translation Classes. This is NOT factual fabrication (which remains forbidden):
+      
+      1. BEHAVIORAL SPECIFICITY (For Plan/Tasks):
+         - Never write abstract character or personality traits (e.g. "discipline", "laziness", "stubbornness") as homework tasks. Translate them into specific behavioral routine actions.
+         - Examples: "work on discipline" -> "adhere to structured daily routines and behavioral scheduling"; "laziness" -> "psychomotor retardation / reduced energy levels".
+         
+      2. CLINICAL REGISTER (For Mood/Formulation/Themes):
+         - Translate subjective emotional slang and colloquial expressions used by the therapist into standardized psychiatric descriptors. Never output raw lay terms like "defeated", "demotivated", or "feeling defeated".
+         - Examples: "feeling defeated/hopeless" -> "demoralized or dysphoric mood state"; "stressed out" -> "experiencing significant psychosocial distress".
+         
+      3. OBJECTIVE DEFENSE MAPPING (For Engagement):
+         - Translate counselor descriptions of client skepticism or lack of openness into objective, clinically neutral presentation styles. Never output raw words like "skeptical" or "reluctant".
+         - Examples: "skeptical/reluctant" -> "guarded presentation or initial hesitancy to disclose"; "not very open" -> "presented with guarded clinical engagement".
+         
+      4. EVIDENCE-BASED MODALITY MAPPING (For Interventions):
+         - Map loose descriptions of therapist actions into formal, evidence-based modality techniques.
+         - Examples: "breathing exercise" -> "guided relaxation breathing training"; "introspection / thinking about it" -> "cognitive self-monitoring".
+    </clinical_translation_classes>
   </rule>
 </clinical_rules>
 """

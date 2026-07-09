@@ -2776,6 +2776,12 @@ def _build_xml_system_instruction(session_category: str) -> str:
       Write in clinical third-person declarative prose. Do not use instructional, prescriptive,
       or conversational phrasing like "the client is encouraged to" or "the client should try."
       CORRECT format: "Client was assigned to [task] and to [task]."
+      CLINICAL TRANSLATION MANDATE: Translate layperson, colloquial, or informal therapist recommendations
+      into professional, evidence-based, behaviorally specific EMR task equivalents.
+      Examples:
+        "work on discipline" -> "adhere to structured daily routines and behavioral scheduling"
+        "reduce academic pressure" -> "implement cognitive reframing of academic stressors"
+        "engage in sports activity, engage in physical activity" -> consolidate into "participate in structured physical activity (sports)"
       CRITICAL: Only include tasks EXPLICITLY mentioned by the therapist. Never add generic tasks
       like "practice breathing" unless the therapist said so. If none → "None documented."
       Reproduce exact durations, frequencies, or specifics as given. Do NOT invent or alter any number.
@@ -2796,6 +2802,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
     Every JSON field value must be a complete clinical sentence, not a tag or fragment.
     Do not use vague qualifiers: "some", "various", "certain", "a number of" unless the therapist
     used those exact words. Replace with specific named items or omit.
+    CLINICAL TRANSLATION: If the therapist uses informal or non-clinical terms to describe actions, homework, or techniques, you MUST translate them into professional equivalents (e.g. "self-introspection" -> "cognitive self-monitoring", "breathing exercise" -> "guided relaxation breathing").
   </rule>
 
   <rule id="R12" name="SECURITY">
@@ -2903,7 +2910,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
 
 <treatment_plan_rules>
   <field name="primary_modality">Apply R4.</field>
-  <field name="specific_techniques">List only techniques explicitly mentioned in the dictation.</field>
+  <field name="specific_techniques">List techniques mentioned in the dictation, applying R11 translation principles (e.g. translate 'breathing exercise' -> 'guided relaxation breathing').</field>
   <field name="between_session_tasks">Apply R10.</field>
   <field name="skills_to_practise">Apply R10. List only specific names of skills assigned. If none, return empty list [].</field>
   <field name="next_session_focus">Apply R10. Capture next session focus if therapist mentioned it. If not discussed, write exactly "None documented".</field>
@@ -2982,7 +2989,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
 
 <intervention_rules>
   <field name="primary_modality">Apply R4.</field>
-  <field name="specific_techniques">List only techniques the therapist described using in this session.</field>
+  <field name="specific_techniques">List techniques the therapist described using, applying R11 translation principles (e.g. translate 'breathing exercise' -> 'guided relaxation breathing').</field>
   <field name="client_engagement_level">High / Moderate / Low — one sentence on baseline willingness to participate.</field>
   <field name="response_to_intervention">
     Describe the client's response to the specific techniques used.

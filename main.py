@@ -3240,6 +3240,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     - Symptoms or clinical concerns mentioned in chief_concern, significant_themes, or clinical_formulation MUST have explicit support in the transcript. Do not synthesize or introduce secondary symptoms or concerns not mentioned.
     - Clinical formulations (precipitating and perpetuating factors) must only be derived from stressors and maintaining factors explicitly described in the transcript.
     - Any observations in behaviour_and_speech or affect must logically align with the reported session context. Do not invent contradictory behaviors or affect states not supported by the transcript.
+    - NUMERICAL RANGE INTEGRITY: If the transcript contains number pairs representing ranges (e.g., 'twenty twenty-five minutes', '20 to 25 minutes'), format them as standard range text (e.g., '20–25 minutes'). Never collapse range numbers into a single large number (like '225 minutes').
   </rule>
 </clinical_rules>
 """

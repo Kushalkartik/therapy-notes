@@ -2264,11 +2264,31 @@ async def _generate_content_with_retry(model: str, contents, config, req_id: str
     client = await _get_vertex_client(model)
     if not client:
         raise RuntimeError(f"Gemini client not initialized for model: {model}")
-    return await client.aio.models.generate_content(
+    response = await client.aio.models.generate_content(
         model=model,
         contents=contents,
         config=config,
     )
+    try:
+        if hasattr(response, "usage_metadata") and response.usage_metadata:
+            in_tokens = response.usage_metadata.prompt_token_count or 0
+            out_tokens = response.usage_metadata.candidates_token_count or 0
+            total_tokens = in_tokens + out_tokens
+            if "pro" in model:
+                in_cost = (in_tokens / 1_000_000) * 1.25
+                out_cost = (out_tokens / 1_000_000) * 5.00
+            else:
+                in_cost = (in_tokens / 1_000_000) * 0.075
+                out_cost = (out_tokens / 1_000_000) * 0.30
+            cost_usd = in_cost + out_cost
+            cost_inr = cost_usd * 83.5
+            logger.info(
+                f"[{req_id}] Model {model} Usage: Input: {in_tokens} t, Output: {out_tokens} t (Total: {total_tokens}). "
+                f"Est Cost: ${cost_usd:.6f} (~INR {cost_inr:.4f})"
+            )
+    except Exception as e:
+        logger.warning(f"[{req_id}] Failed to calculate or log token usage: {e}")
+    return response
 
 
 async def call_github_models(

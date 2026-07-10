@@ -2893,6 +2893,10 @@ def _build_xml_system_instruction(session_category: str) -> str:
     <clinical_translation_classes>
       CLINICAL TRANSLATION MANDATE: You are required to translate informal spoken language into formal clinical prose using these four Translation Classes. This is NOT factual fabrication (which remains forbidden):
       
+      FACT VS. VOCABULARY BOUNDARY RULE:
+      - FACTS MUST BE EXTRACTIVE: You must strictly align with the clinical facts, symptoms, risk levels, and events explicitly stated in the session (do not fabricate or invent new clinical events).
+      - VOCABULARY MUST BE CLINICAL: You must NEVER copy casual, conversational, or layperson adjectives, verbs, or descriptors (e.g. "fumbling", "lazy", "clueless", "discipline", "skeptical", "stubborn") literally from the transcript. You must translate the description of these facts into formal medical/psychological EMR register (e.g. "speech dysfluency/faltering speech", "psychomotor retardation", "limited clinical insight", "structured daily routines", "guarded presentation", "cognitive rigidity").
+      
       1. BEHAVIORAL SPECIFICITY (For Plan/Tasks):
          - Never write abstract character or personality traits (e.g. "discipline", "laziness", "stubbornness") as homework tasks. Translate them into specific behavioral routine actions.
          - Examples: "work on discipline" -> "adhere to structured daily routines and behavioral scheduling"; "laziness" -> "psychomotor retardation / reduced energy levels".
@@ -3358,7 +3362,11 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     - NUMERICAL RANGE INTEGRITY: If the transcript contains number pairs representing ranges (e.g., 'twenty twenty-five minutes', '20 to 25 minutes'), format them as standard range text (e.g., '20–25 minutes'). Never collapse range numbers into a single large number (like '225 minutes').
     
     <clinical_translation_classes>
-      CLINICAL TRANSLATION MANDATE: You are required to translate informal spoken language into formal clinical prose using these four Translation Classes. This is NOT factual fabrication (which remains forbidden):
+      CLINATION TRANSLATION MANDATE: You are required to translate informal spoken language into formal clinical prose using these four Translation Classes. This is NOT factual fabrication (which remains forbidden):
+      
+      FACT VS. VOCABULARY BOUNDARY RULE:
+      - FACTS MUST BE EXTRACTIVE: You must strictly align with the clinical facts, symptoms, risk levels, and events explicitly stated in the session (do not fabricate or invent new clinical events).
+      - VOCABULARY MUST BE CLINICAL: You must NEVER copy casual, conversational, or layperson adjectives, verbs, or descriptors (e.g. "fumbling", "lazy", "clueless", "discipline", "skeptical", "stubborn") literally from the transcript. You must translate the description of these facts into formal medical/psychological EMR register (e.g. "speech dysfluency/faltering speech", "psychomotor retardation", "limited clinical insight", "structured daily routines", "guarded presentation", "cognitive rigidity").
       
       1. BEHAVIORAL SPECIFICITY (For Plan/Tasks):
          - Never write abstract character or personality traits (e.g. "discipline", "laziness", "stubbornness") as homework tasks. Translate them into specific behavioral routine actions.

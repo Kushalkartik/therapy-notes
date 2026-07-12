@@ -4193,22 +4193,26 @@ async def begin_session(
 
     # ── Demo Mode Intercept ──────────────────────────────────────────────────
     if audio.filename == "demo_mode_audio.wav":
-        return {
-            "complete": False,
-            "questions": [
-                "You mentioned sleep is disturbed. Did the patient report early morning awakening, initial insomnia, or terminal insomnia?",
-                "Did you observe any psychomotor agitation or retardation during the session?"
-            ],
-            "english_transcript": (
+        return BeginSessionResponse(
+            request_id="DEMO_MODE_REQUEST_123",
+            english_transcript=(
                 "Client is a 24-year-old female presenting with mild depressive symptoms and "
                 "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
                 "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
                 "We discussed starting CBT. I assigned sleep hygiene homework."
             ),
-            "scribble_context": "Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
-            "draft_note_json": "MOCK_DRAFT_JSON_DEMO",
-            "request_id": "DEMO_MODE_REQUEST_123"
-        }
+            scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
+            corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'GAD' spelling"],
+            duration_seconds=28.5,
+            complete=False,
+            questions=[
+                "You mentioned sleep is disturbed. Did the patient report early morning awakening, initial insomnia, or terminal insomnia?",
+                "Did you observe any psychomotor agitation or retardation during the session?"
+            ],
+            completeness_score=75,
+            missing_elements=["MSE Speech/Psychomotor", "Detailed Sleep Analysis"],
+            draft_note_json="MOCK_DRAFT_JSON_DEMO"
+        )
 
     # ── Validate audio ────────────────────────────────────────────────────────
     audio_bytes = await audio.read()
@@ -4400,19 +4404,67 @@ async def complete_note(
 
     # ── Demo Mode Intercept ──────────────────────────────────────────────────
     if begin_session_id == "DEMO_MODE_REQUEST_123":
-        demo_note = (
+        session_metadata = SessionMetadataSchema(
+            session_type="individual",
+            session_category="progress",
+            documentation_standard="MHCA 2017 & RCI Standards"
+        )
+        client_presentation = ClientPresentationSchema(
+            chief_concern="Academic anxiety and mild depressive symptoms.",
+            mood="Client reported mood was overwhelmed and hopeless about her upcoming exams.",
+            affect="Anxious, congruent with mood and topics discussed.",
+            behaviour_and_speech=f"Appropriate attire, adequate eye contact. Speech flow: {follow_up_text or 'normal flow and volume'}.",
+            thought_content="Structured around academic stress and fear of failure. No active suicidal ideation or self-harm intent.",
+            insight_and_judgement="Insight is fair (acknowledges academic anxiety). Judgement is intact.",
+            significant_themes=["academic anxiety", "sleep disturbances", "fear of exam failure"]
+        )
+        risk_assessment = RiskAssessmentSchema(
+            suicidal_ideation="Denies active suicidal ideation or intent.",
+            self_harm="No self-harm tendencies reported.",
+            harm_to_others="No risk of harm to others.",
+            risk_level="None",
+            protective_factors=["Good family support", "Good academic history"],
+            safety_plan_discussed=False,
+            crisis_resources_provided=False,
+            crisis_helpline_shared=False
+        )
+        clinical_assessment = ClinicalAssessmentSchema(
+            clinical_formulation="24yo female experiencing significant academic stress leading to clinical anxiety symptoms and sleep disruption.",
+            working_diagnosis="Generalized Anxiety Disorder / Mild Depressive Episode",
+            icd11_code="6B00 / 6A70",
+            icd11_confidence="High",
+            icd11_confidence_reason="Meets diagnostic criteria for generalized anxiety related to specific environmental stressor.",
+            icd11_differential=["6B06 (Mixed Anxiety and Depressive Disorder)"],
+            progress_toward_goals="Initial stages of CBT cognitive restructuring goals.",
+            response_to_intervention="Engaged well during cognitive restructuring introduction."
+        )
+        intervention_log = InterventionLogSchema(
+            primary_modality="Cognitive Behavioral Therapy (CBT)",
+            specific_techniques=["Cognitive thought record planning", "Sleep hygiene education"],
+            session_structure="Structured around reviewing academic triggers and introducing behavioral coping mechanisms.",
+            client_engagement_level="High — client receptive to reframing thoughts."
+        )
+        plan = PlanSchema(
+            between_session_tasks="Log sleep schedule daily, complete one thought record when anxiety spikes.",
+            skills_to_practise=["Cognitive restructuring", "Stimulus control for sleep hygiene"],
+            next_session_focus="Review sleep log and practice cognitive reframing of exam-related thoughts.",
+            referrals="None",
+            safety_plan="Not required at current risk level.",
+            next_appointment="1 week from today"
+        )
+        
+        demo_note_str = (
             "CLINICAL PROGRESS NOTE\n"
-            "----------------------\n"
+            "======================\n"
             "Patient Name: Demo Client\n"
             "Date of Session: July 12, 2026\n"
             "Session Category: Follow-up Session (Progress)\n\n"
             "1. CLINICAL PRESENTATION & MSE:\n"
             "- Presentation: 24-year-old female, dressed appropriately, maintains adequate eye contact.\n"
             f"- Speech: Normal flow and volume (as confirmed: {follow_up_text or 'spontaneous and responsive'}).\n"
-            "- Mood: Self-reported as 'overwhelmed' and 'hopeless' about upcoming academic examinations.\n"
+            "- Mood: Client reported mood was overwhelmed and hopeless about her upcoming exams.\n"
             "- Affect: Anxious, congruent with mood and topics discussed.\n"
             "- Thought Content: Structured around academic stress and fear of failure. No active suicidal ideation or self-harm intent reported.\n"
-            "- Perception: No perceptual abnormalities reported or observed.\n"
             "- Insight & Judgement: Insight is fair (acknowledges academic anxiety). Judgement is intact.\n\n"
             "2. CURRENT SYMPTOMATOLOGY:\n"
             "- Anxiety: Severe academic-related anxiety, somatic complaints include muscle tension and worry cycles.\n"
@@ -4425,13 +4477,28 @@ async def complete_note(
             "4. TREATMENT PLAN & NEXT SESSIONS:\n"
             "- Frequency: Weekly follow-up sessions.\n"
             "- Next Session Focus: Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.\n"
-            "----------------------\n"
+            "======================\n"
             "Documented by: TherapyNotes AI (MHCA 2017 & RCI Compliant)"
         )
-        return {
-            "note": demo_note,
-            "corrections_made": "Successfully integrated therapist's clarifications: " + (follow_up_text or "No additional clarifications needed.")
-        }
+
+        note_schema = ClinicalNoteSchema(
+            session_metadata=session_metadata,
+            client_presentation=client_presentation,
+            risk_assessment=risk_assessment,
+            clinical_assessment=clinical_assessment,
+            intervention_log=intervention_log,
+            plan=plan,
+            scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
+            formatted_note=demo_note_str
+        )
+
+        return CompleteNoteResponse(
+            request_id=req_id,
+            note=note_schema,
+            english_transcript=transcript,
+            scribble_context=scribble_context,
+            follow_up_answers_merged=follow_up_text,
+        )
 
     # ── Transcribe and translate audio follow-up answers ─────────────────────
     audio_answer_raw = ""

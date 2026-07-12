@@ -3972,9 +3972,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-if os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("PORT"):
-    from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
-    app.add_middleware(HTTPSRedirectMiddleware)
+
 
 
 @app.on_event("startup")

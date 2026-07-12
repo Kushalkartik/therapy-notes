@@ -1,13 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: *; connect-src 'self' ws: wss: http: https: *;">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: *; connect-src 'self' ws: wss: http: https: *;">
     <title>TherapyNotes AI - Clinical Documentation</title>
     <link rel="manifest" href="/manifest.json">
     <script>
-        (function() {
+        (function () {
             const ua = navigator.userAgent || navigator.vendor || window.opera;
             const isAndroid = /Android/i.test(ua);
             const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|MiuiBrowser|GSA/i.test(ua);
@@ -145,9 +147,12 @@
         }
 
         @keyframes pulse-mic {
-            0%, 100% {
+
+            0%,
+            100% {
                 box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4);
             }
+
             50% {
                 box-shadow: 0 0 0 8px rgba(220, 38, 38, 0);
             }
@@ -339,7 +344,8 @@
             border-color: #fcd34d;
         }
 
-        .badge-Low, .badge-None {
+        .badge-Low,
+        .badge-None {
             background-color: #f0fdf4;
             color: var(--success-color);
             border-color: #86efac;
@@ -362,6 +368,7 @@
             color: #c2410c;
             border-color: #fdba74;
         }
+
         /* Loading Overlay */
         .loading-overlay {
             position: fixed;
@@ -394,7 +401,9 @@
         }
 
         @keyframes spin {
-            to { transform: rotate(360deg); }
+            to {
+                transform: rotate(360deg);
+            }
         }
 
         .loading-card {
@@ -441,8 +450,15 @@
         }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .loading-progress {
@@ -509,7 +525,7 @@
             background-color: #ffffff;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
             margin-bottom: 2rem;
             overflow: hidden;
         }
@@ -669,35 +685,43 @@
                 background: #ffffff !important;
                 color: #000000 !important;
             }
+
             .no-print {
                 display: none !important;
             }
+
             .container {
                 max-width: 100% !important;
                 padding: 0 !important;
                 margin: 0 !important;
             }
+
             .clinical-document {
                 border: none !important;
                 box-shadow: none !important;
                 border-radius: 0 !important;
             }
+
             .doc-header {
                 border-bottom: 2px solid #000000 !important;
                 background-color: transparent !important;
                 padding: 0 0 1rem 0 !important;
             }
+
             .doc-section {
                 page-break-inside: avoid;
                 border-bottom: 1px solid #cbd5e1 !important;
                 padding: 1rem 0 !important;
             }
+
             .doc-section:last-child {
                 border-bottom: none !important;
             }
+
             .print-header {
                 display: block !important;
             }
+
             .print-footer {
                 display: block !important;
             }
@@ -705,16 +729,18 @@
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
+
 <body>
     <div class="top-accent-bar no-print"></div>
 
     <!-- Print Only Header/Footer -->
-    <div class="print-header" style="display: none; font-size: 10px; text-align: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; margin-bottom: 15px; font-family: sans-serif; color: #555;">
+    <div class="print-header"
+        style="display: none; font-size: 10px; text-align: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; margin-bottom: 15px; font-family: sans-serif; color: #555;">
         TherapyNotes AI — Confidential Clinical Record
     </div>
 
     <div class="container">
-        
+
         <!-- ================= SCREEN 1: INPUT SCREEN ================= -->
         <div id="inputScreen" class="screen active">
             <div class="header">
@@ -722,7 +748,8 @@
                     <h1 class="logo">TherapyNotes AI</h1>
                     <p class="tagline">Clinical Documentation Assistant</p>
                     <div style="margin-top: 10px; display: none;" id="pwaInstallContainer">
-                        <button type="button" onclick="triggerPWAInstall()" style="padding: 6px 12px; font-size: 11px; background-color: rgba(37, 99, 235, 0.08); border: 1px solid var(--accent-color); color: var(--accent-color); border-radius: 20px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s;">
+                        <button type="button" onclick="triggerPWAInstall()"
+                            style="padding: 6px 12px; font-size: 11px; background-color: rgba(37, 99, 235, 0.08); border: 1px solid var(--accent-color); color: var(--accent-color); border-radius: 20px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s;">
                             📲 Install App on Phone
                         </button>
                     </div>
@@ -730,18 +757,25 @@
             </div>
 
             <!-- Professional Validation Phase Disclaimer Banner -->
-            <div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: start; gap: 10px; text-align: left; font-family: 'Inter', sans-serif;">
+            <div
+                style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: start; gap: 10px; text-align: left; font-family: 'Inter', sans-serif;">
                 <span style="font-size: 18px; line-height: 1;">📢</span>
                 <div>
-                    <h4 style="margin: 0 0 4px 0; font-size: 13px; font-weight: 700; color: #1e40af; font-family: 'Inter', sans-serif;">Clinical Validation Sandbox</h4>
-                    <p style="margin: 0; font-size: 12px; line-height: 1.4; color: #1e3a8a; font-family: 'Inter', sans-serif;">
-                        This platform is currently undergoing active clinical validation. We are seeking professional critiques, medical advisory input, and feature recommendations. Please share your suggestions with us!
+                    <h4
+                        style="margin: 0 0 4px 0; font-size: 13px; font-weight: 700; color: #1e40af; font-family: 'Inter', sans-serif;">
+                        Clinical Validation Phase</h4>
+                    <p
+                        style="margin: 0; font-size: 12px; line-height: 1.4; color: #1e3a8a; font-family: 'Inter', sans-serif;">
+                        This platform is currently undergoing active clinical validation. We are seeking professional
+                        critiques, medical advisory input, and feature recommendations. Please share your suggestions
+                        with us via our <a href="https://forms.gle/kqBnzsK4PfVzzEVs8" target="_blank" style="color: #2563eb; font-weight: 600; text-decoration: underline;">Feedback Form</a>!
                     </p>
                 </div>
             </div>
 
             <div class="card">
-                <h2 style="margin-bottom: 1.5rem; font-size: 16px; color: var(--text-primary); font-weight: 600;">Session Documentation</h2>
+                <h2 style="margin-bottom: 1.5rem; font-size: 16px; color: var(--text-primary); font-weight: 600;">
+                    Session Documentation</h2>
 
                 <!-- Session Type Selection -->
                 <div class="input-section">
@@ -757,7 +791,8 @@
                 <!-- Audio Input Section -->
                 <div class="input-section">
                     <div class="section-header">
-                        <label class="section-title">Session Audio Recording <span style="color: var(--danger-color)">*</span></label>
+                        <label class="section-title">Session Audio Recording <span
+                                style="color: var(--danger-color)">*</span></label>
                         <button id="audioMicBtn" class="mic-button" title="Record audio">🎤</button>
                     </div>
                     <div id="audioUploadArea" class="upload-area">
@@ -767,13 +802,15 @@
                         <div id="audioFileInfo" class="hidden"></div>
                     </div>
                     <div style="text-align: center; margin-top: 10px; margin-bottom: 5px;">
-                        <button type="button" id="loadSampleDataBtn" onclick="loadSampleData()" style="background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: 'Inter', sans-serif;">
+                        <button type="button" id="loadSampleDataBtn" onclick="loadSampleData()"
+                            style="background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: 'Inter', sans-serif;">
                             💡 Try with Sample Session Data
                         </button>
                     </div>
                     <input type="file" id="audioFileInput" class="hidden" accept=".mp3,.wav,.m4a,.ogg,.webm,.aac,.flac">
-                    
-                    <div id="audioRecordingStatus" class="hidden" style="text-align: center; color: var(--accent-color); font-weight: 600; margin-top: 1rem;">
+
+                    <div id="audioRecordingStatus" class="hidden"
+                        style="text-align: center; color: var(--accent-color); font-weight: 600; margin-top: 1rem;">
                         <span>⏺️</span> Recording... <span id="audioTimer">00:00</span>
                     </div>
                 </div>
@@ -781,7 +818,8 @@
                 <!-- Scribble Image Section -->
                 <div class="input-section">
                     <div class="section-header">
-                        <label class="section-title">Scribble Pad Image <span style="color: var(--text-secondary); font-size: 12px; font-weight: normal;">(Optional)</span></label>
+                        <label class="section-title">Scribble Pad Image <span
+                                style="color: var(--text-secondary); font-size: 12px; font-weight: normal;">(Optional)</span></label>
                     </div>
                     <div id="scribbleUploadArea" class="upload-area">
                         <div class="upload-icon">📋</div>
@@ -789,14 +827,16 @@
                         <div class="upload-subtext">Supported: JPG, JPEG, PNG, WEBP, HEIC, HEIF (Max 50MB)</div>
                         <div id="scribbleFileInfo" class="hidden"></div>
                         <div style="margin-top: 14px; pointer-events: auto;">
-                            <button type="button" id="qrBridgeBtn" style="padding: 8px 16px; font-size: 13px; font-weight: 500; background-color: var(--card-bg); border: 1px solid var(--card-border); color: var(--accent-color); border-radius: 8px; cursor: pointer; transition: all 0.2s;" onclick="event.stopPropagation(); openQRBridgeModal()">
+                            <button type="button" id="qrBridgeBtn"
+                                style="padding: 8px 16px; font-size: 13px; font-weight: 500; background-color: var(--card-bg); border: 1px solid var(--card-border); color: var(--accent-color); border-radius: 8px; cursor: pointer; transition: all 0.2s;"
+                                onclick="event.stopPropagation(); openQRBridgeModal()">
                                 📲 Upload using Phone Camera (QR Code)
                             </button>
                         </div>
                     </div>
                     <input type="file" id="scribbleFileInput" class="hidden" accept=".jpg,.jpeg,.png,.webp,.heic,.heif">
                     <input type="file" id="scribbleCameraInput" class="hidden" accept="image/*" capture="environment">
-                    
+
                     <div id="scribblePreviewBox" class="image-preview-box">
                         <img id="scribblePreview" src="" alt="Scribble Preview">
                     </div>
@@ -805,9 +845,11 @@
                 <!-- Custom Vocabulary Section -->
                 <div class="input-section">
                     <div class="section-header">
-                        <label class="section-title">Custom Vocabulary <span style="color: var(--text-secondary); font-size: 12px; font-weight: normal;">(Optional)</span></label>
+                        <label class="section-title">Custom Vocabulary <span
+                                style="color: var(--text-secondary); font-size: 12px; font-weight: normal;">(Optional)</span></label>
                     </div>
-                    <textarea id="customVocabInput" class="section-textarea" placeholder="Enter patient names, abbreviations, or medical phrases for spelling accuracy..."></textarea>
+                    <textarea id="customVocabInput" class="section-textarea"
+                        placeholder="Enter patient names, abbreviations, or medical phrases for spelling accuracy..."></textarea>
                 </div>
 
                 <!-- Submit Button -->
@@ -827,9 +869,11 @@
             </div>
 
             <div class="card">
-                <h2 style="margin-bottom: 0.5rem; font-size: 16px; color: var(--text-primary); font-weight: 600;">Completeness Clarification</h2>
+                <h2 style="margin-bottom: 0.5rem; font-size: 16px; color: var(--text-primary); font-weight: 600;">
+                    Completeness Clarification</h2>
                 <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 1.5rem;">
-                    The session transcript is missing critical legal or clinical details. Please clarify the items below to generate your complete legal note.
+                    The session transcript is missing critical legal or clinical details. Please clarify the items below
+                    to generate your complete legal note.
                 </p>
 
                 <div id="questionsContainer">
@@ -868,14 +912,17 @@
 
             <!-- Auto-Corrections Addendum -->
             <div id="correctionsContainer" class="card no-print" style="margin-top: 1.5rem; display: none;">
-                <h3 style="font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem;">✏️ Auto-Corrections Applied (Multimodal)</h3>
+                <h3 style="font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem;">✏️
+                    Auto-Corrections Applied (Multimodal)</h3>
                 <ul class="doc-list" id="correctionsList"></ul>
             </div>
 
             <!-- Actions -->
-            <div style="margin-top: 2rem; display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;" class="no-print">
+            <div style="margin-top: 2rem; display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;"
+                class="no-print">
                 <button id="editBtn" class="btn btn-primary">Edit Note</button>
                 <button id="copyToClipboardBtn" class="btn btn-success">Copy to Clipboard</button>
+                <a href="https://forms.gle/kqBnzsK4PfVzzEVs8" target="_blank" class="btn btn-primary" style="text-decoration: none;">💬 Share Feedback</a>
                 <button id="downloadPdfBtn" class="btn btn-primary">Download PDF</button>
                 <button id="downloadTxtBtn" class="btn btn-secondary">Download .txt</button>
                 <button id="newSessionBtn" class="btn btn-secondary">Start New Session</button>
@@ -883,7 +930,8 @@
         </div>
     </div>
 
-    <div class="print-footer" style="display: none; font-size: 10px; text-align: center; border-top: 1px solid #cbd5e1; padding-top: 5px; margin-top: 15px; position: fixed; bottom: 0; left: 0; right: 0; font-family: sans-serif; color: #555;">
+    <div class="print-footer"
+        style="display: none; font-size: 10px; text-align: center; border-top: 1px solid #cbd5e1; padding-top: 5px; margin-top: 15px; position: fixed; bottom: 0; left: 0; right: 0; font-family: sans-serif; color: #555;">
         Generated on <span id="printTimestamp"></span> | Confidential Clinical Record
     </div>
 
@@ -900,7 +948,8 @@
                 <div class="progress-dot" id="dot4"></div>
             </div>
             <div id="loadingTip" class="loading-tip-box">
-                💡 Tip: Mention the presence or absence of suicidal or self-harm ideation to automatically pass the legal compliance check.
+                💡 Tip: Mention the presence or absence of suicidal or self-harm ideation to automatically pass the
+                legal compliance check.
             </div>
         </div>
     </div>
@@ -927,7 +976,7 @@
             audioBlob: null,
             scribbleFile: null,
             customVocab: '',
-            
+
             // Recorder state
             isRecording: false,
             mediaRecorder: null,
@@ -974,7 +1023,7 @@
         const inputScreen = document.getElementById('inputScreen');
         const clarifyScreen = document.getElementById('clarifyScreen');
         const resultsScreen = document.getElementById('resultsScreen');
-        
+
         const audioFileInput = document.getElementById('audioFileInput');
         const audioUploadArea = document.getElementById('audioUploadArea');
         const audioFileInfo = document.getElementById('audioFileInfo');
@@ -1025,7 +1074,7 @@
         audioUploadArea.addEventListener('dragover', (e) => {
             e.preventDefault();
         });
-        audioUploadArea.addEventListener('dragleave', () => {});
+        audioUploadArea.addEventListener('dragleave', () => { });
         audioUploadArea.addEventListener('drop', (e) => {
             e.preventDefault();
             if (e.dataTransfer.files.length > 0) {
@@ -1073,7 +1122,7 @@
         scribbleUploadArea.addEventListener('dragover', (e) => {
             e.preventDefault();
         });
-        scribbleUploadArea.addEventListener('dragleave', () => {});
+        scribbleUploadArea.addEventListener('dragleave', () => { });
         scribbleUploadArea.addEventListener('drop', (e) => {
             e.preventDefault();
             if (e.dataTransfer.files.length > 0) {
@@ -1100,7 +1149,7 @@
             state.scribbleFile = file;
             scribbleFileInfo.innerHTML = `<span class="file-info">📷 ${escapeHtml(file.name)}</span>`;
             scribbleFileInfo.classList.remove('hidden');
-            
+
             // Read and show preview
             const reader = new FileReader();
             reader.onload = (event) => {
@@ -1135,7 +1184,7 @@
 
                 state.mediaRecorder.onstop = () => {
                     const blob = new Blob(state.audioChunks, { type: 'audio/webm' });
-                    
+
                     if (state.activeRecorder === 'upload') {
                         state.audioBlob = blob;
                         state.audioFile = null;
@@ -1143,7 +1192,7 @@
                         audioFileInfo.classList.remove('hidden');
                         updateGenerateButton();
                     }
-                    
+
                     // Stop stream tracks
                     stream.getTracks().forEach(track => track.stop());
                 };
@@ -1186,14 +1235,14 @@
 
                 state.mediaRecorder.onstop = async () => {
                     const blob = new Blob(state.audioChunks, { type: 'audio/webm' });
-                    
+
                     // Stop stream tracks
                     stream.getTracks().forEach(track => track.stop());
 
                     // Start transcription call
                     const statusLabel = document.getElementById(`q_status_${idx}`);
                     if (statusLabel) statusLabel.classList.add('hidden');
-                    
+
                     const statusTranscribing = document.getElementById(`q_transcribing_${idx}`);
                     if (statusTranscribing) statusTranscribing.classList.remove('hidden');
 
@@ -1222,7 +1271,7 @@
                         console.error('Individual question transcription error:', err);
                     } finally {
                         if (statusTranscribing) statusTranscribing.classList.add('hidden');
-                        
+
                         // Clean up buttons and recording indicator states
                         const micBtn = document.getElementById(`q_mic_${idx}`);
                         if (micBtn) micBtn.classList.remove('recording');
@@ -1251,7 +1300,7 @@
             if (state.mediaRecorder && state.isRecording) {
                 state.mediaRecorder.stop();
                 state.isRecording = false;
-                
+
                 audioMicBtn.classList.remove('recording');
                 audioRecordingStatus.classList.add('hidden');
 
@@ -1303,7 +1352,7 @@
             }
 
             formData.append('custom_vocab', state.customVocab);
-            
+
             // Add explicit session category
             formData.append('session_category', sessionCategoryInput.value);
 
@@ -1322,7 +1371,7 @@
                 }
 
                 const data = await response.json();
-                
+
                 if (data.complete && data.note) {
                     displayResults(data.note, data.corrections_made);
                 } else if (!data.complete && data.questions) {
@@ -1330,9 +1379,9 @@
                     state.transcript = data.english_transcript;
                     state.scribbleContext = data.scribble_context;
                     state.draftNoteJson = data.draft_note_json;
-                    
+
                     renderQuestions(data.questions);
-                    
+
                     hideLoading();
                     inputScreen.style.display = 'none';
                     clarifyScreen.classList.add('active');
@@ -1382,7 +1431,7 @@
         btnSubmitClarify.addEventListener('click', async () => {
             const answerTextareas = document.querySelectorAll('.follow-up-answer-val');
             let typedAnswers = [];
-            
+
             answerTextareas.forEach(ta => {
                 const qIdx = parseInt(ta.getAttribute('data-idx')) + 1;
                 const txt = ta.value.trim();
@@ -1392,7 +1441,7 @@
             });
 
             const answersString = typedAnswers.join("\n");
-            
+
             const formData = new FormData();
             formData.append('transcript', state.transcript);
             formData.append('scribble_context', state.scribbleContext);
@@ -1439,7 +1488,7 @@
             messageIndex = 0;
             tipIndex = 0;
             loadingStatus.textContent = loadingMessages[0];
-            
+
             const tipEl = document.getElementById('loadingTip');
             if (tipEl) {
                 tipEl.textContent = clinicalTips[0];
@@ -1563,14 +1612,14 @@
             if (assessmentSection) lines.push(`ASSESSMENT: ${assessmentSection}`);
             if (planSection) lines.push(`PLAN: ${planSection}`);
             lines.push(`RISK LEVEL: ${riskSection}`);
-            
+
             const confidence = a.icd11_confidence || "Low";
             const confidenceBadge = {
                 "High": "✓ Confirmed",
                 "Medium": "⚠ Review Recommended",
                 "Low": "⚠ Requires Clinician Verification"
             }[confidence] || "⚠ Requires Clinician Verification";
-            
+
             lines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
             if (a.icd11_confidence_reason && a.icd11_confidence_reason !== "None documented" && a.icd11_confidence_reason !== "") {
                 lines.push(`ICD-11 CONFIDENCE REASON: ${a.icd11_confidence_reason}`);
@@ -2070,7 +2119,7 @@
             note.client_presentation.behaviour_and_speech = document.getElementById('edit_behaviour_and_speech').value.trim();
             note.client_presentation.thought_content = document.getElementById('edit_thought_content').value.trim();
             note.client_presentation.insight_and_judgement = document.getElementById('edit_insight_and_judgement').value.trim();
-            
+
             note.client_presentation.significant_themes = document.getElementById('edit_significant_themes').value.split(',')
                 .map(t => t.trim())
                 .filter(t => t);
@@ -2080,44 +2129,44 @@
             note.clinical_assessment.icd11_confidence = document.getElementById('edit_icd11_confidence').value;
             note.clinical_assessment.icd11_confidence_reason = document.getElementById('edit_icd11_confidence_reason').value.trim();
             note.clinical_assessment.clinical_formulation = document.getElementById('edit_clinical_formulation').value.trim();
-            
+
             note.clinical_assessment.icd11_differential = document.getElementById('edit_icd11_differential').value.split('\n')
                 .map(d => d.trim())
                 .filter(d => d);
-                
+
             note.clinical_assessment.progress_toward_goals = document.getElementById('edit_progress_toward_goals').value.trim();
             note.clinical_assessment.response_to_intervention = document.getElementById('edit_response_to_intervention').value.trim();
 
             note.intervention_log.primary_modality = document.getElementById('edit_primary_modality').value.trim();
             note.intervention_log.client_engagement_level = document.getElementById('edit_client_engagement_level').value.trim();
-            
+
             note.intervention_log.specific_techniques = document.getElementById('edit_specific_techniques').value.split(',')
                 .map(t => t.trim())
                 .filter(t => t);
-                
+
             note.intervention_log.session_structure = document.getElementById('edit_session_structure').value.trim();
 
             note.plan.between_session_tasks = document.getElementById('edit_between_session_tasks').value.trim();
             note.plan.next_session_focus = document.getElementById('edit_next_session_focus').value.trim();
             note.plan.next_appointment = document.getElementById('edit_next_appointment').value.trim();
-            
+
             note.plan.skills_to_practise = document.getElementById('edit_skills_to_practise').value.split(',')
                 .map(s => s.trim())
                 .filter(s => s);
-                
+
             note.plan.referrals = document.getElementById('edit_referrals').value.trim();
             note.plan.safety_plan = document.getElementById('edit_safety_plan').value.trim();
 
             note.risk_assessment.risk_level = document.getElementById('edit_risk_level').value;
-            
+
             note.risk_assessment.protective_factors = document.getElementById('edit_protective_factors').value.split(',')
                 .map(f => f.trim())
                 .filter(f => f);
-                
+
             note.risk_assessment.suicidal_ideation = document.getElementById('edit_suicidal_ideation').value.trim();
             note.risk_assessment.self_harm = document.getElementById('edit_self_harm').value.trim();
             note.risk_assessment.harm_to_others = document.getElementById('edit_harm_to_others').value.trim();
-            
+
             note.risk_assessment.safety_plan_discussed = document.getElementById('edit_safety_plan_discussed').checked;
             note.risk_assessment.crisis_resources_provided = document.getElementById('edit_crisis_resources_provided').checked;
             note.risk_assessment.crisis_helpline_shared = document.getElementById('edit_crisis_helpline_shared').checked;
@@ -2132,7 +2181,7 @@
             hideLoading();
             state.note = clinicalNote;
             state.isEditing = false;
-            
+
             // Set timestamp
             state.generationTimestamp = new Date().toLocaleString('en-IN', {
                 day: 'numeric',
@@ -2182,7 +2231,7 @@
 
         copyEmrBtn.addEventListener('click', copyEmrTextToClipboard);
         document.getElementById('copyToClipboardBtn').addEventListener('click', copyEmrTextToClipboard);
-        
+
         // Print and Download
         document.getElementById('downloadPdfBtn').addEventListener('click', () => {
             window.print();
@@ -2275,10 +2324,10 @@
 
         function openQRBridgeModal() {
             currentBridgeId = 'bridge_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-            
+
             const qrContainer = document.getElementById('qrcode');
             qrContainer.innerHTML = '';
-            
+
             // Build the upload URL pointing to the /mobile-upload path
             const uploadUrl = window.location.origin + '/mobile-upload?bridge_id=' + currentBridgeId;
             new QRCode(qrContainer, {
@@ -2286,20 +2335,20 @@
                 width: 200,
                 height: 200
             });
-            
+
             const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             const wsUrl = `${wsProtocol}//${window.location.host}/ws/bridge/${currentBridgeId}`;
-            
+
             document.getElementById('bridge-status').innerText = 'Waiting for connection...';
             document.getElementById('qrBridgeModal').style.display = 'flex';
-            
+
             currentBridgeSocket = new WebSocket(wsUrl);
-            
-            currentBridgeSocket.onopen = function() {
+
+            currentBridgeSocket.onopen = function () {
                 document.getElementById('bridge-status').innerText = 'QR Code Active. Scan with phone.';
             };
-            
-            currentBridgeSocket.onmessage = function(event) {
+
+            currentBridgeSocket.onmessage = function (event) {
                 try {
                     const data = JSON.parse(event.data);
                     if (data.image) {
@@ -2316,8 +2365,8 @@
                     console.error("Failed to parse WebSocket data:", e);
                 }
             };
-            
-            currentBridgeSocket.onclose = function() {
+
+            currentBridgeSocket.onclose = function () {
                 console.log("Bridge WebSocket connection closed.");
             };
         }
@@ -2420,66 +2469,102 @@
     </script>
 
     <!-- QR Code Bridge Modal -->
-    <div id="qrBridgeModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
-        <div style="background: white; padding: 24px; border-radius: 16px; max-width: 400px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+    <div id="qrBridgeModal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
+        <div
+            style="background: white; padding: 24px; border-radius: 16px; max-width: 400px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
             <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 1.2rem; color: #1e293b;">Scan with Phone</h3>
             <p style="color: #64748b; font-size: 13px; line-height: 1.4; margin-bottom: 20px;">
-                Scan this QR code with your phone camera to take a photo of your scribble pad. The image will sync here automatically.
+                Scan this QR code with your phone camera to take a photo of your scribble pad. The image will sync here
+                automatically.
             </p>
-            <div id="qrcode" style="display: inline-block; padding: 12px; background: white; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 20px;"></div>
-            <div style="color: #2563eb; font-weight: 500; font-size: 13px; margin-bottom: 20px;" id="bridge-status">Waiting for connection...</div>
-            <button type="button" style="padding: 10px 20px; font-size: 13px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="closeQRBridgeModal()">Cancel</button>
+            <div id="qrcode"
+                style="display: inline-block; padding: 12px; background: white; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 20px;">
+            </div>
+            <div style="color: #2563eb; font-weight: 500; font-size: 13px; margin-bottom: 20px;" id="bridge-status">
+                Waiting for connection...</div>
+            <button type="button"
+                style="padding: 10px 20px; font-size: 13px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;"
+                onclick="closeQRBridgeModal()">Cancel</button>
         </div>
     </div>
 
     <!-- Microphone Permission Help Modal -->
-    <div id="micHelpModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
-        <div style="background: white; padding: 24px; border-radius: 16px; max-width: 450px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+    <div id="micHelpModal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
+        <div
+            style="background: white; padding: 24px; border-radius: 16px; max-width: 450px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
             <div style="font-size: 2.5rem; margin-bottom: 12px;">🎙️</div>
-            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 1.2rem; color: #1e293b;">Microphone Blocked</h3>
+            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 1.2rem; color: #1e293b;">Microphone Blocked
+            </h3>
             <p style="color: #64748b; font-size: 13px; line-height: 1.5; margin-bottom: 20px; text-align: left;">
                 We could not access your microphone. To enable recording, please follow these steps:
             </p>
-            <div style="text-align: left; background: #f8fafc; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #334155; line-height: 1.6; max-height: 250px; overflow-y: auto;">
+            <div
+                style="text-align: left; background: #f8fafc; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #334155; line-height: 1.6; max-height: 250px; overflow-y: auto;">
                 <strong>On Android (Chrome):</strong><br>
-                1. Tap the <strong>🎛️ Sliders / Tune icon</strong> on the far-left of the URL bar at the top (next to the website address).<br>
+                1. Tap the <strong>🎛️ Sliders / Tune icon</strong> on the far-left of the URL bar at the top (next to
+                the website address).<br>
                 2. Toggle <strong>Microphone</strong> to <strong>Allow</strong>.<br>
-                3. <em>If your browser shows a Lock 🔒 icon instead:</em> Tap the Lock $\rightarrow$ <strong>Site Settings</strong> $\rightarrow$ <strong>Microphone</strong> $\rightarrow$ <strong>Allow</strong>.<br>
-                4. <em>If no toggles appear at all:</em> Open Chrome (three dots menu) $\rightarrow$ <strong>Settings</strong> $\rightarrow$ <strong>Site Settings</strong> $\rightarrow$ <strong>Microphone</strong>, and make sure the global toggle at the top is turned <strong>ON</strong>.<br><br>
+                3. <em>If your browser shows a Lock 🔒 icon instead:</em> Tap the Lock $\rightarrow$ <strong>Site
+                    Settings</strong> $\rightarrow$ <strong>Microphone</strong> $\rightarrow$
+                <strong>Allow</strong>.<br>
+                4. <em>If no toggles appear at all:</em> Open Chrome (three dots menu) $\rightarrow$
+                <strong>Settings</strong> $\rightarrow$ <strong>Site Settings</strong> $\rightarrow$
+                <strong>Microphone</strong>, and make sure the global toggle at the top is turned
+                <strong>ON</strong>.<br><br>
                 <strong>On iOS (Safari):</strong><br>
                 1. Tap the <strong>aA</strong> or <strong>Lock</strong> icon in the address bar.<br>
                 2. Tap <strong>Website Settings</strong>.<br>
                 3. Change <strong>Microphone</strong> access to <strong>Allow</strong>.<br><br>
                 <strong>💡 Easy Fallback Workaround:</strong><br>
-                If your mobile browser blocks the mic, you can simply record a voice memo using your phone's native <strong>Voice Recorder app</strong> and drag-and-drop or select that audio file here!
+                If your mobile browser blocks the mic, you can simply record a voice memo using your phone's native
+                <strong>Voice Recorder app</strong> and drag-and-drop or select that audio file here!
             </div>
-            <div id="mic-error-details" style="margin-bottom: 20px; font-size: 11px; color: #ef4444; font-family: monospace; background: #fee2e2; padding: 10px; border-radius: 8px; border: 1px solid #fca5a5; text-align: left; word-break: break-all;"></div>
-            <button type="button" style="padding: 10px 20px; font-size: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="closeMicHelpModal()">Got it</button>
+            <div id="mic-error-details"
+                style="margin-bottom: 20px; font-size: 11px; color: #ef4444; font-family: monospace; background: #fee2e2; padding: 10px; border-radius: 8px; border: 1px solid #fca5a5; text-align: left; word-break: break-all;">
+            </div>
+            <button type="button"
+                style="padding: 10px 20px; font-size: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;"
+                onclick="closeMicHelpModal()">Got it</button>
         </div>
     </div>
 
     <!-- Scribble Mobile Choice Modal -->
-    <div id="scribbleChoiceModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
-        <div style="background: white; padding: 24px; border-radius: 16px; max-width: 360px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
-            <h3 style="margin-bottom: 20px; font-weight: 700; font-size: 1.1rem; color: #1e293b;">Upload Scribble Pad</h3>
-            <button type="button" style="display: block; width: 100%; padding: 14px; margin-bottom: 12px; font-size: 14px; background: #2563eb; color: white; border: none; border-radius: 10px; font-weight: 600; cursor: pointer;" onclick="closeScribbleChoiceModal(); document.getElementById('scribbleCameraInput').click();">
+    <div id="scribbleChoiceModal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
+        <div
+            style="background: white; padding: 24px; border-radius: 16px; max-width: 360px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+            <h3 style="margin-bottom: 20px; font-weight: 700; font-size: 1.1rem; color: #1e293b;">Upload Scribble Pad
+            </h3>
+            <button type="button"
+                style="display: block; width: 100%; padding: 14px; margin-bottom: 12px; font-size: 14px; background: #2563eb; color: white; border: none; border-radius: 10px; font-weight: 600; cursor: pointer;"
+                onclick="closeScribbleChoiceModal(); document.getElementById('scribbleCameraInput').click();">
                 📸 Take Photo with Camera
             </button>
-            <button type="button" style="display: block; width: 100%; padding: 14px; margin-bottom: 20px; font-size: 14px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 10px; font-weight: 600; cursor: pointer;" onclick="closeScribbleChoiceModal(); document.getElementById('scribbleFileInput').click();">
+            <button type="button"
+                style="display: block; width: 100%; padding: 14px; margin-bottom: 20px; font-size: 14px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 10px; font-weight: 600; cursor: pointer;"
+                onclick="closeScribbleChoiceModal(); document.getElementById('scribbleFileInput').click();">
                 🖼️ Choose from Gallery
             </button>
-            <button type="button" style="padding: 8px 16px; font-size: 12px; background: none; color: #ef4444; border: none; font-weight: 600; cursor: pointer;" onclick="closeScribbleChoiceModal()">Cancel</button>
+            <button type="button"
+                style="padding: 8px 16px; font-size: 12px; background: none; color: #ef4444; border: none; font-weight: 600; cursor: pointer;"
+                onclick="closeScribbleChoiceModal()">Cancel</button>
         </div>
     </div>
     <!-- PWA Install Help Modal -->
-    <div id="pwaHelpModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
-        <div style="background: white; padding: 24px; border-radius: 16px; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+    <div id="pwaHelpModal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
+        <div
+            style="background: white; padding: 24px; border-radius: 16px; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
             <div style="font-size: 2.5rem; margin-bottom: 12px;">📲</div>
-            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 1.2rem; color: #1e293b;">Install TherapyNotes AI</h3>
+            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 1.2rem; color: #1e293b;">Install TherapyNotes
+                AI</h3>
             <p style="color: #64748b; font-size: 13px; line-height: 1.5; margin-bottom: 20px; text-align: left;">
                 To install this app on your phone home screen for offline support and native app layout:
             </p>
-            <div style="text-align: left; background: #f8fafc; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #334155; line-height: 1.6;">
+            <div
+                style="text-align: left; background: #f8fafc; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #334155; line-height: 1.6;">
                 <strong>On Android (Chrome):</strong><br>
                 1. Tap the <strong>three vertical dots ⋮</strong> in Chrome's top-right corner.<br>
                 2. Tap <strong>Install App</strong> (or <em>Add to Home screen</em>).<br><br>
@@ -2487,8 +2572,11 @@
                 1. Tap the <strong>Share button 📤</strong> at the bottom of the screen.<br>
                 2. Scroll down and tap <strong>Add to Home Screen</strong>.
             </div>
-            <button type="button" style="padding: 10px 20px; font-size: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="closePwaHelpModal()">Got it</button>
+            <button type="button"
+                style="padding: 10px 20px; font-size: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;"
+                onclick="closePwaHelpModal()">Got it</button>
         </div>
     </div>
 </body>
+
 </html>

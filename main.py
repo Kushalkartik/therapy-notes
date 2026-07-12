@@ -4216,7 +4216,7 @@ async def begin_session(
             ],
             completeness_score=75,
             missing_elements=["MSE Speech/Psychomotor", "Detailed Sleep Analysis"],
-            draft_note_json="MOCK_DRAFT_JSON_DEMO"
+            draft_note_json=None
         )
     else:
         # ── Validate audio ────────────────────────────────────────────────────────

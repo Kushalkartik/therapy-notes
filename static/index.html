@@ -1160,14 +1160,6 @@
                 // Highlight suggestion blocks in display
                 const displayHtml = escapeHtml(value).replace(/\[Provisional:\s*([\s\S]*?)\]/g, `<span style="background-color: #dbeafe; color: #1e3a8a; padding: 2px 6px; border-radius: 4px; font-weight: 600; border: 1px solid #bfdbfe;">$1</span>`);
                 
-                // Clean representations
-                const cleanValue = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
-                const cleanFallback = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, fallback);
-                
-                const escapedPath = fieldPath.replace(/'/g, "\\'");
-                const escapedCleanValue = cleanValue.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                const escapedCleanFallback = cleanFallback.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                
                 return `
                     <div class="provisional-container" id="prov_card_${fieldPath}">
                         <div style="display: flex; justify-content: space-between; align-items: start;">
@@ -1175,15 +1167,25 @@
                         </div>
                         <div class="provisional-text" id="prov_text_${fieldPath}">${displayHtml}</div>
                         <div class="provisional-actions no-print">
-                            <button onclick="acceptProvisional('${escapedPath}', '${escapedCleanValue}')" class="btn-prov btn-prov-accept">✓ Accept</button>
-                            <button onclick="rejectProvisional('${escapedPath}', '${escapedCleanFallback}')" class="btn-prov btn-prov-reject">✗ Reject</button>
-                            <button onclick="editProvisional('${escapedPath}')" class="btn-prov btn-prov-edit">✎ Edit</button>
+                            <button type="button" class="btn-prov btn-prov-accept" data-path="${fieldPath}" data-action="accept">✓ Accept</button>
+                            <button type="button" class="btn-prov btn-prov-reject" data-path="${fieldPath}" data-action="reject">✗ Reject</button>
+                            <button type="button" class="btn-prov btn-prov-edit" data-path="${fieldPath}" data-action="edit">✎ Edit</button>
                         </div>
                     </div>
                 `;
             }
             
             return `<div class="doc-field-value" id="field_val_${fieldPath}">${escapeHtml(value)}</div>`;
+        }
+
+        function getNestedValue(obj, path) {
+            const parts = path.split('.');
+            let current = obj;
+            for (const part of parts) {
+                if (current === undefined || current === null) return undefined;
+                current = current[part];
+            }
+            return current;
         }
 
         function setNestedValue(obj, path, value) {
@@ -1195,27 +1197,39 @@
             current[parts[parts.length - 1]] = value;
         }
 
-        window.acceptProvisional = function(fieldPath, suggestion) {
-            setNestedValue(state.note, fieldPath, suggestion);
+        window.acceptProvisional = function(fieldPath) {
+            const value = getNestedValue(state.note, fieldPath);
+            if (!value) return;
+            const cleaned = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
+            setNestedValue(state.note, fieldPath, cleaned);
             emrNoteText.value = compile_emr_note(state.note);
             renderClinicalDocument();
         };
 
-        window.rejectProvisional = function(fieldPath, fallback) {
+        window.rejectProvisional = function(fieldPath) {
+            const value = getNestedValue(state.note, fieldPath);
+            if (!value) return;
+            
+            let fallback = "None documented.";
+            if (fieldPath.includes('affect')) {
+                fallback = "Affect was observed to be not assessed in this session.";
+            } else if (fieldPath.includes('insight_and_judgement')) {
+                fallback = "Insight and judgement not assessed in this session.";
+            } else if (fieldPath.includes('session_structure')) {
+                fallback = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, "Not documented");
+            }
+            
             setNestedValue(state.note, fieldPath, fallback);
             emrNoteText.value = compile_emr_note(state.note);
             renderClinicalDocument();
         };
 
         window.editProvisional = function(fieldPath) {
-            const parts = fieldPath.split('.');
-            let value = state.note;
-            for (const part of parts) {
-                value = value[part];
-            }
+            const value = getNestedValue(state.note, fieldPath);
+            if (!value) return;
             
             const match = value.match(/\[Provisional:\s*([\s\S]*?)\]/);
-            const textToEdit = match ? match[1].trim() : value;
+            const textToEdit = match ? value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1') : value;
             
             const card = document.getElementById(`prov_card_${fieldPath}`);
             if (card) {
@@ -1223,23 +1237,43 @@
                     <span class="provisional-tag" style="background-color: #f1f5f9; color: #475569;">✎ Edit Suggestion</span>
                     <textarea class="section-textarea" id="prov_input_${fieldPath}" style="width: 100%; min-height: 80px; margin-bottom: 8px; font-size: 13px; font-family: 'Inter', sans-serif;">${escapeHtml(textToEdit)}</textarea>
                     <div class="provisional-actions no-print">
-                        <button onclick="saveProvisionalEdit('${fieldPath}')" class="btn-prov btn-prov-accept">Save</button>
-                        <button onclick="renderClinicalDocument()" class="btn-prov btn-prov-reject">Cancel</button>
+                        <button type="button" class="btn-prov btn-prov-accept" data-path="${fieldPath}" data-action="save">Save</button>
+                        <button type="button" class="btn-prov btn-prov-reject" data-action="cancel">Cancel</button>
                     </div>
                 `;
                 setTimeout(() => document.getElementById(`prov_input_${fieldPath}`).focus(), 50);
             }
         };
 
-        window.saveProvisionalEdit = function(fieldPath) {
-            const input = document.getElementById(`prov_input_${fieldPath}`);
-            if (input) {
-                const newValue = input.value.trim();
-                setNestedValue(state.note, fieldPath, newValue);
-                emrNoteText.value = compile_emr_note(state.note);
+        // Attach delegated listener on document body for click actions
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.btn-prov');
+            if (!btn) return;
+            
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const action = btn.getAttribute('data-action');
+            const path = btn.getAttribute('data-path');
+            
+            if (action === 'accept') {
+                window.acceptProvisional(path);
+            } else if (action === 'reject') {
+                window.rejectProvisional(path);
+            } else if (action === 'edit') {
+                window.editProvisional(path);
+            } else if (action === 'save') {
+                const input = document.getElementById(`prov_input_${path}`);
+                if (input) {
+                    const newValue = input.value.trim();
+                    setNestedValue(state.note, path, newValue);
+                    emrNoteText.value = compile_emr_note(state.note);
+                    renderClinicalDocument();
+                }
+            } else if (action === 'cancel') {
                 renderClinicalDocument();
             }
-        };
+        });
 
         // Audio File Handling
         audioUploadArea.addEventListener('click', () => audioFileInput.click());

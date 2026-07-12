@@ -1116,7 +1116,7 @@
 
                 runTimerUpdate(type);
             } catch (error) {
-                showMicHelpModal();
+                showMicHelpModal(error);
                 console.error('Mic access error:', error);
             }
         }
@@ -1197,7 +1197,7 @@
 
                 runTimerUpdate(`question_${idx}`);
             } catch (error) {
-                showMicHelpModal();
+                showMicHelpModal(error);
                 console.error('Mic access error:', error);
             }
         }
@@ -2285,7 +2285,9 @@
             currentBridgeId = null;
         }
 
-        function showMicHelpModal() {
+        function showMicHelpModal(err) {
+            const errDetails = err ? `${err.name}: ${err.message}` : 'Unknown error';
+            document.getElementById('mic-error-details').innerText = `Diagnostic Code: ${errDetails}`;
             document.getElementById('micHelpModal').style.display = 'flex';
         }
 
@@ -2327,6 +2329,7 @@
                 <strong>💡 Easy Fallback Workaround:</strong><br>
                 If your mobile browser blocks the mic, you can simply record a voice memo using your phone's native <strong>Voice Recorder app</strong> and drag-and-drop or select that audio file here!
             </div>
+            <div id="mic-error-details" style="margin-bottom: 20px; font-size: 11px; color: #ef4444; font-family: monospace; background: #fee2e2; padding: 10px; border-radius: 8px; border: 1px solid #fca5a5; text-align: left; word-break: break-all;"></div>
             <button type="button" style="padding: 10px 20px; font-size: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="closeMicHelpModal()">Got it</button>
         </div>
     </div>

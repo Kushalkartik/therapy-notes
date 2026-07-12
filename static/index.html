@@ -1781,95 +1781,212 @@
             const il = note.intervention_log;
             const pl = note.plan;
 
+            const ASSESSMENT_PLACEHOLDERS = new Set([
+                "none documented", "not applicable", "not applicable at this stage",
+                "not reported in session summary", "n/a", "",
+                "progress since last session not reported",
+                "response to intervention not assessed"
+            ]);
+
+            function isAssessmentPlaceholder(text) {
+                if (!text) return true;
+                const cleanedText = text.trim().toLowerCase().replace(/\.$/, '');
+                if (ASSESSMENT_PLACEHOLDERS.has(cleanedText)) return true;
+                if (cleanedText.includes("not applicable")) return true;
+                return false;
+            }
+
             function clean(...parts) {
-                return parts
+                const joined = parts
                     .map(part => (part || '').trim())
-                    .filter(part => part && part !== "None documented" && part !== "Not reported in session summary" && part !== "No referrals indicated at this time." && part !== "Not scheduled — therapist to confirm with client.")
+                    .filter(part => part && part !== "None documented" && part !== "Not reported in session summary" && part !== "")
                     .join(' ');
+                
+                // Deduplicate sentences case-insensitively
+                const sentences = joined.split(/(?<=[.!?])\s+/);
+                const uniqueSentences = [];
+                const seen = new Set();
+                for (const s of sentences) {
+                    const sClean = s.trim();
+                    if (!sClean) continue;
+                    const norm = sClean.toLowerCase().replace(/[^a-z0-9]/g, '');
+                    if (!seen.has(norm)) {
+                        seen.add(norm);
+                        uniqueSentences.push(sClean);
+                    }
+                }
+                let text = uniqueSentences.join(' ');
+                text = text.replace(/\.{2,}/g, '.');
+                return text;
+            }
+
+            // DATA
+            const dataLines = ["DATA:"];
+            if (p.chief_concern && p.chief_concern.trim()) {
+                dataLines.push(`- CHIEF CONCERN: ${clean(p.chief_concern)}`);
+            }
+            
+            const mseLines = [];
+            if (p.mood && p.mood.trim() && p.mood.trim() !== "Client's mood not explicitly reported in this session." && p.mood.trim() !== "Client's mood not reported in this session.") {
+                mseLines.push(`  * Mood (Subjective): ${clean(p.mood)}`);
+            }
+            if (p.affect && p.affect.trim() && p.affect.trim() !== "Affect not documented in this session." && p.affect.trim() !== "Affect not assessed in this session.") {
+                mseLines.push(`  * Affect (Objective): ${clean(p.affect)}`);
+            }
+            if (p.behaviour_and_speech && p.behaviour_and_speech.trim() && p.behaviour_and_speech.trim() !== "Behavioural observations and speech characteristics not documented in this session." && p.behaviour_and_speech.trim() !== "Behaviour and speech characteristics not reported in this session.") {
+                mseLines.push(`  * Behaviour & Speech: ${clean(p.behaviour_and_speech)}`);
+            }
+            const thoughtVal = p.thought_content ? p.thought_content.trim() : "";
+            if (!thoughtVal || thoughtVal === "No specific thought content reported in this session.") {
+                mseLines.push("  * Thought Content: Not formally assessed in this session.");
+            } else {
+                mseLines.push(`  * Thought Content: ${clean(thoughtVal)}`);
+            }
+            const insightVal = p.insight_and_judgement ? p.insight_and_judgement.trim() : "";
+            if (!insightVal || insightVal === "Consent discussion not documented in this session." || insightVal === "Insight and judgement not assessed in this session.") {
+                mseLines.push("  * Insight & Judgement: Not formally assessed in this session.");
+            } else {
+                mseLines.push(`  * Insight & Judgement: ${clean(insightVal)}`);
+            }
+
+            if (mseLines.length > 0) {
+                dataLines.push("- MENTAL STATUS EXAMINATION (MSE):");
+                dataLines.push(...mseLines);
             }
 
             const themes = (p.significant_themes && p.significant_themes.length > 0) ? p.significant_themes.join('; ') : '';
+            if (themes.trim()) {
+                dataLines.push(`- SIGNIFICANT THEMES: ${themes.trim()}`);
+            }
+
+            const interventionsLines = [];
+            if (il.primary_modality && il.primary_modality.trim()) {
+                interventionsLines.push(`  * Modality: ${clean(il.primary_modality)}`);
+            }
             const techniques = (il.specific_techniques && il.specific_techniques.length > 0) ? il.specific_techniques.join(', ') : '';
+            if (techniques.trim()) {
+                interventionsLines.push(`  * Techniques: ${clean(techniques)}`);
+            }
+            if (il.session_structure && il.session_structure.trim()) {
+                interventionsLines.push(`  * Structure: ${clean(il.session_structure)}`);
+            }
+            if (il.client_engagement_level && il.client_engagement_level.trim()) {
+                interventionsLines.push(`  * Engagement: ${clean(il.client_engagement_level)}`);
+            }
 
-            const dataSection = clean(
-                p.chief_concern,
-                p.mood,
-                p.affect,
-                p.behaviour_and_speech,
-                p.thought_content,
-                p.insight_and_judgement,
-                themes ? `Significant themes: ${themes}.` : "",
-                il.primary_modality ? `Therapeutic modality: ${il.primary_modality}.` : "",
-                techniques ? `Techniques: ${techniques}.` : "",
-                il.client_engagement_level,
-                il.session_structure
-            );
+            if (interventionsLines.length > 0) {
+                dataLines.push("- INTERVENTIONS & SESSION FLOW:");
+                dataLines.push(...interventionsLines);
+            }
 
-            const assessmentSection = clean(
-                a.clinical_formulation,
-                a.progress_toward_goals,
-                a.response_to_intervention,
-                a.working_diagnosis ? `Working diagnosis: ${a.working_diagnosis}.` : ""
-            );
+            let dataSection = dataLines.join('\n');
+            dataSection = dataSection.replace(/\.{2,}/g, '.');
 
+            // ASSESSMENT
+            const assessmentLines = ["ASSESSMENT:"];
+            if (a.clinical_formulation && a.clinical_formulation.trim()) {
+                assessmentLines.push(`- CLINICAL FORMULATION: ${clean(a.clinical_formulation)}`);
+            }
+            if (!isAssessmentPlaceholder(a.progress_toward_goals)) {
+                assessmentLines.push(`- PROGRESS TOWARD GOALS: ${clean(a.progress_toward_goals)}`);
+            }
+            if (!isAssessmentPlaceholder(a.response_to_intervention)) {
+                assessmentLines.push(`- RESPONSE TO INTERVENTION: ${clean(a.response_to_intervention)}`);
+            }
+            if (a.working_diagnosis && a.working_diagnosis.trim()) {
+                assessmentLines.push(`- WORKING DIAGNOSIS: ${clean(a.working_diagnosis)}`);
+            }
+            let assessmentSection = assessmentLines.join('\n');
+            assessmentSection = assessmentSection.replace(/\.{2,}/g, '.');
+
+            // PLAN
+            const planLines = ["PLAN:"];
+            if (pl.between_session_tasks && pl.between_session_tasks.trim()) {
+                planLines.push(`- BETWEEN-SESSION TASKS: ${clean(pl.between_session_tasks)}`);
+            }
             const skills = (pl.skills_to_practise && pl.skills_to_practise.length > 0) ? pl.skills_to_practise.join(', ') : '';
-            const _NOT_SCHEDULED = new Set([
-                "None documented", "Not reported in session summary", "",
-                "Not scheduled \u2014 therapist to confirm with client",
-                "Not scheduled - therapist to confirm with client",
-            ]);
-            const planSection = clean(
-                pl.between_session_tasks,
-                skills ? `Skills to practise: ${skills}.` : "",
-                pl.next_session_focus,
-                pl.referrals && pl.referrals !== "No referrals indicated at this time." ? pl.referrals : "",
-                (!_NOT_SCHEDULED.has(pl.next_appointment)) ? `Next appointment: ${pl.next_appointment}.` : ""
-            );
+            if (skills.trim()) {
+                planLines.push(`- SKILLS TO PRACTISE: ${clean(skills)}`);
+            }
+            let cleanedNextFocus = clean(pl.next_session_focus);
+            if (!cleanedNextFocus || cleanedNextFocus === "None documented") {
+                cleanedNextFocus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.";
+            }
+            planLines.push(`- NEXT SESSION FOCUS: ${cleanedNextFocus}`);
+            if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
+                planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
+            }
+            if (pl.safety_plan && pl.safety_plan.trim() && !["none documented", "none"].includes(pl.safety_plan.trim().toLowerCase().replace(/\.$/, ''))) {
+                planLines.push(`- SAFETY PLAN: ${clean(pl.safety_plan)}`);
+            }
+            
+            const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
+            const isPlaceholderApp = [
+                "none documented", "not reported in session summary", "",
+                "not scheduled", "not scheduled — therapist to confirm with client",
+                "not scheduled - therapist to confirm with client",
+                "not scheduled — therapist to confirm with the client",
+                "not scheduled - therapist to confirm with the client",
+            ].includes(nextAppStr) || nextAppStr.includes("not scheduled");
 
-            const riskParts = [r.risk_level];
+            if (!isPlaceholderApp && pl.next_appointment && pl.next_appointment.trim()) {
+                planLines.push(`- NEXT APPOINTMENT: ${clean(pl.next_appointment)}`);
+            }
+            let planSection = planLines.join('\n');
+            planSection = planSection.replace(/\.{2,}/g, '.');
+
+            // RISK
+            const riskLines = ["RISK ASSESSMENT:"];
+            riskLines.push(`- RISK LEVEL: ${clean(r.risk_level)}`);
             if (r.suicidal_ideation && r.suicidal_ideation !== "None documented" && r.suicidal_ideation !== "Not reported in session summary") {
-                riskParts.push(`SI: ${r.suicidal_ideation}.`);
+                riskLines.push(`- SUICIDAL IDEATION: ${clean(r.suicidal_ideation)}`);
             }
             if (r.self_harm && r.self_harm !== "None documented" && r.self_harm !== "Not reported in session summary") {
-                riskParts.push(`Self-harm: ${r.self_harm}.`);
+                riskLines.push(`- SELF-HARM: ${clean(r.self_harm)}`);
+            }
+            if (r.harm_to_others && r.harm_to_others !== "None documented" && r.harm_to_others !== "Not reported in session summary") {
+                riskLines.push(`- HARM TO OTHERS: ${clean(r.harm_to_others)}`);
             }
             const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
-            if (protective) {
-                riskParts.push(`Protective factors: ${protective}.`);
+            if (protective && protective !== "None documented" && protective !== "None") {
+                riskLines.push(`- PROTECTIVE FACTORS: ${clean(protective)}`);
             }
-            if (r.safety_plan_discussed) {
-                riskParts.push("Safety plan discussed.");
+            const actions = [];
+            if (r.safety_plan_discussed) actions.push("Safety plan discussed");
+            if (r.crisis_resources_provided) actions.push("Crisis resources provided");
+            if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
+            if (actions.length > 0) {
+                riskLines.push(`- CRISIS PROTOCOLS: ${actions.join('; ')}.`);
             }
-            if (r.crisis_resources_provided) {
-                riskParts.push("Crisis resources provided.");
-            }
-            if (r.crisis_helpline_shared) {
-                riskParts.push("Crisis helpline shared.");
-            }
-            const riskSection = riskParts.join(' ');
+            let riskSection = riskLines.join('\n');
+            riskSection = riskSection.replace(/\.{2,}/g, '.');
 
             const lines = [];
-            if (dataSection) lines.push(`DATA: ${dataSection}`);
-            if (assessmentSection) lines.push(`ASSESSMENT: ${assessmentSection}`);
-            if (planSection) lines.push(`PLAN: ${planSection}`);
-            lines.push(`RISK LEVEL: ${riskSection}`);
+            if (dataLines.length > 1) lines.push(dataSection);
+            if (assessmentLines.length > 1) lines.push(assessmentSection);
+            if (planLines.length > 1) lines.push(planSection);
+            if (riskLines.length > 1) lines.push(riskSection);
 
+            // ICD
+            const icdLines = [];
             const confidence = a.icd11_confidence || "Low";
             const confidenceBadge = {
                 "High": "✓ Confirmed",
-                "Medium": "⚠ Review Recommended",
-                "Low": "⚠ Requires Clinician Verification"
-            }[confidence] || "⚠ Requires Clinician Verification";
+                "Medium": "Review Recommended",
+                "Low": "Requires Clinician Verification"
+            }[confidence] || "Requires Clinician Verification";
 
-            lines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
+            icdLines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
             if (a.icd11_confidence_reason && a.icd11_confidence_reason !== "None documented" && a.icd11_confidence_reason !== "") {
-                lines.push(`ICD-11 CONFIDENCE REASON: ${a.icd11_confidence_reason}`);
+                icdLines.push(`ICD-11 CONFIDENCE REASON: ${clean(a.icd11_confidence_reason)}`);
             }
             if (a.icd11_differential && a.icd11_differential.length > 0) {
-                const diffText = a.icd11_differential.slice(0, 3).join(' | ');
-                lines.push(`ICD-11 DIFFERENTIALS TO RULE OUT: ${diffText}`);
+                const diffCodes = a.icd11_differential.slice(0, 3).map(code => `\n  * ${code}`).join('');
+                icdLines.push(`ICD-11 DIFFERENTIALS TO RULE OUT:${diffCodes}`);
             }
-            lines.push(`SESSION CATEGORY: ${note.session_metadata.session_category}`);
+            icdLines.push(`SESSION CATEGORY: ${note.session_metadata.session_category}`);
+
+            lines.push(icdLines.join('\n'));
 
             return lines.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
         }

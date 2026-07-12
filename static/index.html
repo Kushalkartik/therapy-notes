@@ -2454,6 +2454,7 @@
             scribbleFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Scribble Pad Notes</span>`;
             scribbleFileInfo.classList.remove('hidden');
 
+            sessionCategoryInput.value = 'progress';
             updateGenerateButton();
 
             // Notify user with a toast

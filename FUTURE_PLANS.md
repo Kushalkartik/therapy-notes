@@ -37,3 +37,15 @@ Therapy is a long-term, progressive process. To track patient progress over time
 To further increase the zero-edit reliability of the system:
 * **Custom Vocabulary Sync:** Allow therapists to save patient-specific names, phonetic jargon, and clinical abbreviation mappings client-side, automatically appending them to Call 1 (transcription correction).
 * **Failsafe Rule Engines:** Integrate regex rule checks in the python note compiler to flag clinically unrealistic inputs (e.g., homework exercise duration exceeding 90 minutes) before EMR copy compilation.
+
+---
+
+## 4. Payer-Specific Layout Toggles & ICD Billing Search
+To optimize administrative and reimbursement workflows for therapists billing different insurance providers and hospital networks:
+
+* **Payer-Specific Formatting Toggles:**
+  * **Dynamic Layout Engine:** Allow therapists to toggle between clinical documentation styles—**DAP** (Data, Assessment, Plan), **SOAP** (Subjective, Objective, Assessment, Plan), and **BIRP** (Behavior, Intervention, Response, Plan)—using a single-click toggle in the note results panel.
+  * **Client-Side Restructuring:** Since the backend generates structured JSON schemas, the frontend PWA can dynamically reconstruct the copy-paste-ready text block to match any layout on the fly, eliminating backend round-trips.
+* **ICD-11 & Billing Code Search Bar:**
+  * **Billing Assistant Widget:** Add an interactive search widget next to the ICD diagnosis output.
+  * **Dynamic Lookup:** Allow the therapist to search for diagnostic keywords (e.g., "depressive episode," "panic disorder") and quickly select/append comorbidities or additional billing codes directly to the final note block before copying it to the EMR.

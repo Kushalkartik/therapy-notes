@@ -38,7 +38,7 @@ DATA PRIVACY  (MHCA 2017 & DPDPA 2023)
 # ─────────────────────────────────────────────────────────────────────────────
 # IMPORTS
 # ─────────────────────────────────────────────────────────────────────────────
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Response
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel, field_validator, model_validator
@@ -92,18 +92,25 @@ else:
 
 # Support injecting Service Account JSON as environment variable (e.g. on Railway/Cloud)
 credentials_json_str = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+gcp_creds_env = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+
+# If standard GOOGLE_APPLICATION_CREDENTIALS is a JSON string, redirect it
+if gcp_creds_env.startswith("{"):
+    credentials_json_str = gcp_creds_env
+
 if credentials_json_str:
     temp_dir = tempfile.gettempdir()
     temp_key_path = os.path.join(temp_dir, "gcp_key.json")
     try:
         with open(temp_key_path, "w", encoding="utf-8") as f:
-            f.write(credentials_json_str)
+            cleaned_json = credentials_json_str.strip('"').strip("'").strip()
+            f.write(cleaned_json)
         os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = temp_key_path
-        logger.info(f"Loaded GOOGLE_APPLICATION_CREDENTIALS_JSON into {temp_key_path}")
+        logger.info(f"Loaded raw GCP JSON credentials into {temp_key_path}")
     except Exception as e:
-        logger.error(f"Failed to write GOOGLE_APPLICATION_CREDENTIALS_JSON: {e}")
+        logger.error(f"Failed to write GCP JSON credentials: {e}")
 
-GCP_PROJECT_ID = (os.getenv("GCP_PROJECT_ID", "therapy-notes") or "").strip().strip('"').strip("'")
+GCP_PROJECT_ID = (os.getenv("GCP_PROJECT_ID") or os.getenv("GCP_PROJECT") or "therapy-notes").strip().strip('"').strip("'")
 GCP_LOCATION   = (os.getenv("GCP_LOCATION", "us-central1") or "").strip().strip('"').strip("'")
 
 # Shared HTTPX Async Client for connection pooling across all services (STT, translation, API calls)
@@ -1762,13 +1769,22 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         "Behaviour and speech characteristics not reported in this session."
     ):
         mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
-    if p.thought_content.strip() and p.thought_content.strip() != "No specific thought content reported in this session.":
-        mse_lines.append(f"  * Thought Content: {_clean(p.thought_content)}")
-    if p.insight_and_judgement.strip() and p.insight_and_judgement.strip() not in (
+    # Thought Content mapping
+    thought_val = p.thought_content.strip() if p.thought_content else ""
+    if not thought_val or thought_val == "No specific thought content reported in this session.":
+        mse_lines.append("  * Thought Content: Not formally assessed in this session.")
+    else:
+        mse_lines.append(f"  * Thought Content: {_clean(thought_val)}")
+        
+    # Insight & Judgement mapping
+    insight_val = p.insight_and_judgement.strip() if p.insight_and_judgement else ""
+    if not insight_val or insight_val in (
         "Consent discussion not documented in this session.",
         "Insight and judgement not assessed in this session."
     ):
-        mse_lines.append(f"  * Insight & Judgement: {_clean(p.insight_and_judgement)}")
+        mse_lines.append("  * Insight & Judgement: Not formally assessed in this session.")
+    else:
+        mse_lines.append(f"  * Insight & Judgement: {_clean(insight_val)}")
         
     if mse_lines:
         data_lines.append("- MENTAL STATUS EXAMINATION (MSE):")
@@ -1817,8 +1833,9 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
     if skills.strip():
         plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
     cleaned_next_focus = _clean(pl.next_session_focus)
-    if cleaned_next_focus:
-        plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
+    if not cleaned_next_focus or cleaned_next_focus == "None documented":
+        cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
+    plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
     if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
         plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
     if pl.safety_plan.strip() and pl.safety_plan.strip().lower().rstrip(".") not in ("none documented", "none"):
@@ -3955,6 +3972,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+if os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("PORT"):
+    from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
+    app.add_middleware(HTTPSRedirectMiddleware)
+
 
 @app.on_event("startup")
 async def startup_checks():
@@ -4018,6 +4039,76 @@ def serve_ui():
         with open(static_file, "r", encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
     return HTMLResponse(content="<h1>TherapyNotes API running. frontend static/index.html not found.</h1>")
+
+
+@app.get("/mobile-upload", include_in_schema=False)
+def serve_mobile_upload():
+    static_file = os.path.join(BASE_DIR, "static", "mobile-upload.html")
+    if os.path.exists(static_file):
+        with open(static_file, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse(content="<h1>Mobile upload file static/mobile-upload.html not found.</h1>")
+
+
+@app.get("/manifest.json", include_in_schema=False)
+def serve_manifest():
+    static_file = os.path.join(BASE_DIR, "static", "manifest.json")
+    if os.path.exists(static_file):
+        with open(static_file, "r", encoding="utf-8") as f:
+            return Response(content=f.read(), media_type="application/json")
+    return Response(content="{}", media_type="application/json")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def serve_sw():
+    static_file = os.path.join(BASE_DIR, "static", "sw.js")
+    if os.path.exists(static_file):
+        with open(static_file, "r", encoding="utf-8") as f:
+            return Response(content=f.read(), media_type="application/javascript")
+    return Response(content="", media_type="application/javascript")
+
+
+class BridgeConnectionManager:
+    def __init__(self):
+        self.active_connections: dict[str, WebSocket] = {}
+
+    async def connect(self, client_id: str, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections[client_id] = websocket
+
+    def disconnect(self, client_id: str):
+        self.active_connections.pop(client_id, None)
+
+    async def send_image(self, client_id: str, image_b64: str):
+        if client_id in self.active_connections:
+            await self.active_connections[client_id].send_json({"image": image_b64})
+            return True
+        return False
+
+bridge_manager = BridgeConnectionManager()
+
+
+@app.websocket("/ws/bridge/{client_id}")
+async def websocket_bridge(websocket: WebSocket, client_id: str):
+    await bridge_manager.connect(client_id, websocket)
+    try:
+        while True:
+            # Keep connection alive by listening to incoming messages or heartbeats
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        bridge_manager.disconnect(client_id)
+
+
+@app.post("/api/bridge/upload")
+async def bridge_upload(bridge_id: str, file: UploadFile = File(...)):
+    image_bytes = await file.read()
+    import base64
+    image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+    mime_type = file.content_type or "image/jpeg"
+    data_uri = f"data:{mime_type};base64,{image_b64}"
+    
+    success = await bridge_manager.send_image(bridge_id, data_uri)
+    return {"status": "success" if success else "failed"}
 
 
 @app.get("/disclaimer", tags=["Compliance"], summary="Data privacy & MHCA 2017 notice")

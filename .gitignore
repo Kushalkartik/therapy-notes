@@ -16,3 +16,6 @@ __pycache__/
 
 # Executables (Windows local fallbacks)
 *.exe
+
+# Exceptions
+!static/manifest.json

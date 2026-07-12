@@ -3,8 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:*;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: *; connect-src 'self' ws: wss: http: https: *;">
     <title>TherapyNotes AI - Clinical Documentation</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
     <style>
         :root {
             --bg-color: #ffffff;
@@ -689,7 +691,7 @@
                 display: block !important;
             }
         }
-    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
     <div class="top-accent-bar no-print"></div>
@@ -753,6 +755,11 @@
                         <div class="upload-text">Drop scribble pad photo or click to browse</div>
                         <div class="upload-subtext">Supported: JPG, JPEG, PNG, WEBP, HEIC, HEIF (Max 50MB)</div>
                         <div id="scribbleFileInfo" class="hidden"></div>
+                        <div style="margin-top: 14px; pointer-events: auto;">
+                            <button type="button" id="qrBridgeBtn" style="padding: 8px 16px; font-size: 13px; font-weight: 500; background-color: var(--card-bg); border: 1px solid var(--card-border); color: var(--accent-color); border-radius: 8px; cursor: pointer; transition: all 0.2s;" onclick="event.stopPropagation(); openQRBridgeModal()">
+                                📲 Upload using Phone Camera (QR Code)
+                            </button>
+                        </div>
                     </div>
                     <input type="file" id="scribbleFileInput" class="hidden" accept=".jpg,.jpeg,.png,.webp,.heic,.heif">
                     
@@ -864,7 +871,15 @@
         </div>
     </div>
 
-    <script>
+        // Register PWA Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('Service Worker registered successfully:', reg.scope))
+                    .catch(err => console.error('Service Worker registration failed:', err));
+            });
+        }
+
         const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 
         function getApiEndpoint() {
@@ -1088,7 +1103,7 @@
 
                 runTimerUpdate(type);
             } catch (error) {
-                alert('Microphone access was denied. Please allow microphone permissions in your browser.');
+                showMicHelpModal();
                 console.error('Mic access error:', error);
             }
         }
@@ -1169,7 +1184,7 @@
 
                 runTimerUpdate(`question_${idx}`);
             } catch (error) {
-                alert('Microphone access was denied. Please allow microphone permissions in your browser.');
+                showMicHelpModal();
                 console.error('Mic access error:', error);
             }
         }
@@ -2194,6 +2209,111 @@
             clarifyScreen.classList.remove('active');
             inputScreen.style.display = 'block';
         }
+
+        // --- QR Bridge & Microphone Help UX Modal Logic ---
+        let currentBridgeSocket = null;
+        let currentBridgeId = null;
+
+        function openQRBridgeModal() {
+            currentBridgeId = 'bridge_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+            
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            
+            // Build the upload URL pointing to the /mobile-upload path
+            const uploadUrl = window.location.origin + '/mobile-upload?bridge_id=' + currentBridgeId;
+            new QRCode(qrContainer, {
+                text: uploadUrl,
+                width: 200,
+                height: 200
+            });
+            
+            const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${wsProtocol}//${window.location.host}/ws/bridge/${currentBridgeId}`;
+            
+            document.getElementById('bridge-status').innerText = 'Waiting for connection...';
+            document.getElementById('qrBridgeModal').style.display = 'flex';
+            
+            currentBridgeSocket = new WebSocket(wsUrl);
+            
+            currentBridgeSocket.onopen = function() {
+                document.getElementById('bridge-status').innerText = 'QR Code Active. Scan with phone.';
+            };
+            
+            currentBridgeSocket.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.image) {
+                        document.getElementById('bridge-status').innerText = '✓ Image received!';
+                        fetch(data.image)
+                            .then(res => res.blob())
+                            .then(blob => {
+                                const file = new File([blob], "mobile_scribble.jpg", { type: "image/jpeg" });
+                                handleScribbleFile(file);
+                                closeQRBridgeModal();
+                            });
+                    }
+                } catch (e) {
+                    console.error("Failed to parse WebSocket data:", e);
+                }
+            };
+            
+            currentBridgeSocket.onclose = function() {
+                console.log("Bridge WebSocket connection closed.");
+            };
+        }
+
+        function closeQRBridgeModal() {
+            document.getElementById('qrBridgeModal').style.display = 'none';
+            if (currentBridgeSocket) {
+                currentBridgeSocket.close();
+                currentBridgeSocket = null;
+            }
+            currentBridgeId = null;
+        }
+
+        function showMicHelpModal() {
+            document.getElementById('micHelpModal').style.display = 'flex';
+        }
+
+        function closeMicHelpModal() {
+            document.getElementById('micHelpModal').style.display = 'none';
+        }
     </script>
+
+    <!-- QR Code Bridge Modal -->
+    <div id="qrBridgeModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
+        <div style="background: white; padding: 24px; border-radius: 16px; max-width: 400px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 1.2rem; color: #1e293b;">Scan with Phone</h3>
+            <p style="color: #64748b; font-size: 13px; line-height: 1.4; margin-bottom: 20px;">
+                Scan this QR code with your phone camera to take a photo of your scribble pad. The image will sync here automatically.
+            </p>
+            <div id="qrcode" style="display: inline-block; padding: 12px; background: white; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 20px;"></div>
+            <div style="color: #2563eb; font-weight: 500; font-size: 13px; margin-bottom: 20px;" id="bridge-status">Waiting for connection...</div>
+            <button type="button" style="padding: 10px 20px; font-size: 13px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="closeQRBridgeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Microphone Permission Help Modal -->
+    <div id="micHelpModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
+        <div style="background: white; padding: 24px; border-radius: 16px; max-width: 450px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+            <div style="font-size: 2.5rem; margin-bottom: 12px;">🎙️</div>
+            <h3 style="margin-bottom: 12px; font-weight: 700; font-size: 1.2rem; color: #1e293b;">Microphone Blocked</h3>
+            <p style="color: #64748b; font-size: 13px; line-height: 1.5; margin-bottom: 20px; text-align: left;">
+                We could not access your microphone. To enable recording, please follow these steps:
+            </p>
+            <div style="text-align: left; background: #f8fafc; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #334155; line-height: 1.6;">
+                <strong>On Android (Chrome):</strong><br>
+                1. Tap the 🔒 <strong>Lock Icon</strong> in the URL address bar at the top.<br>
+                2. Open <strong>Site Settings</strong>.<br>
+                3. Tap <strong>Microphone</strong> and select <strong>Allow</strong>.<br><br>
+                <strong>On iOS (Safari):</strong><br>
+                1. Tap the <strong>aA</strong> or <strong>Lock</strong> icon in the address bar.<br>
+                2. Tap <strong>Website Settings</strong>.<br>
+                3. Change <strong>Microphone</strong> access to <strong>Allow</strong>.
+            </div>
+            <button type="button" style="padding: 10px 20px; font-size: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="closeMicHelpModal()">Got it</button>
+        </div>
+    </div>
 </body>
 </html>

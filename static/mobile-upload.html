@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scribble Pad Upload — TherapyNotes AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-color: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--text-color);
+        }
+
+        p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 24px;
+            line-height: 1.4;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 40px 20px;
+            margin-bottom: 24px;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+        }
+
+        .upload-icon {
+            font-size: 2.5rem;
+            margin-bottom: 12px;
+        }
+
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 14px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .preview-container {
+            display: none;
+            margin-top: 16px;
+            position: relative;
+        }
+
+        .preview-img {
+            width: 100%;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            max-height: 300px;
+            object-fit: contain;
+        }
+
+        .status {
+            display: none;
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .status.success {
+            display: block;
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .status.error {
+            display: block;
+            background-color: rgba(239, 68, 68, 0.1);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .spinner {
+            display: none;
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin: 0 auto 12px auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Scribble Pad Scan</h1>
+    <p>Snap a photo of your handwritten session notes. It will instantly sync to your desktop screen.</p>
+
+    <div class="upload-area" onclick="document.getElementById('camera-input').click()">
+        <div class="upload-icon">📷</div>
+        <div class="upload-text" id="upload-text">Tap to open Camera</div>
+        
+        <!-- Native mobile camera capture trigger -->
+        <input type="file" accept="image/*" capture="environment" id="camera-input" style="display: none;">
+        
+        <div class="preview-container" id="preview-container">
+            <img src="" alt="Preview" class="preview-img" id="preview-img">
+        </div>
+    </div>
+
+    <button class="btn" id="submit-btn" style="display: none;" onclick="uploadPhoto()">Sync to Desktop</button>
+    
+    <div class="spinner" id="spinner"></div>
+    <div class="status" id="status-msg"></div>
+</div>
+
+<script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const bridgeId = urlParams.get('bridge_id');
+    
+    const cameraInput = document.getElementById('camera-input');
+    const previewContainer = document.getElementById('preview-container');
+    const previewImg = document.getElementById('preview-img');
+    const submitBtn = document.getElementById('submit-btn');
+    const uploadText = document.getElementById('upload-text');
+    const statusMsg = document.getElementById('status-msg');
+    const spinner = document.getElementById('spinner');
+
+    if (!bridgeId) {
+        showStatus('Error: Invalid session context. Please scan the QR code on your desktop screen again.', 'error');
+        document.querySelector('.upload-area').style.pointerEvents = 'none';
+    }
+
+    cameraInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                previewImg.src = event.target.result;
+                previewContainer.style.display = 'block';
+                uploadText.innerText = "Change Photo";
+                submitBtn.style.display = 'block';
+                statusMsg.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    async function uploadPhoto() {
+        const file = cameraInput.files[0];
+        if (!file || !bridgeId) return;
+
+        submitBtn.style.display = 'none';
+        spinner.style.display = 'block';
+        showStatus('Syncing with desktop...', 'success');
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch(`/api/bridge/upload?bridge_id=${bridgeId}`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            spinner.style.display = 'none';
+
+            if (result.status === 'success') {
+                showStatus('✓ Scribble pad successfully synced to your desktop!', 'success');
+                uploadText.innerText = "Photo Synced";
+                cameraInput.value = ''; // Reset input
+            } else {
+                showStatus('✗ Failed to sync. Is your desktop browser still open?', 'error');
+                submitBtn.style.display = 'block';
+            }
+        } catch (err) {
+            spinner.style.display = 'none';
+            showStatus('✗ Network error. Please check your internet connection.', 'error');
+            submitBtn.style.display = 'block';
+        }
+    }
+
+    function showStatus(msg, type) {
+        statusMsg.innerText = msg;
+        statusMsg.className = `status ${type}`;
+        statusMsg.style.display = 'block';
+    }
+</script>
+</body>
+</html>

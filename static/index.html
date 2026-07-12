@@ -876,6 +876,14 @@
                     to generate your complete legal note.
                 </p>
 
+                <!-- Demo Auto-Fill Card -->
+                <div id="demoAutofillContainer" style="display: none; background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 1.5rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                        <span style="font-size: 12px; font-weight: 600; color: #475569; font-family: 'Inter', sans-serif;">Testing with sample data?</span>
+                        <button id="btnDemoAutofill" type="button" class="btn" style="background-color: #3b82f6; color: white; padding: 6px 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; transition: background-color 0.2s; min-height: unset; line-height: 1;">🪄 Auto-Fill Demo Answers</button>
+                    </div>
+                </div>
+
                 <div id="questionsContainer">
                     <!-- Injected dynamically -->
                 </div>
@@ -1382,6 +1390,14 @@
 
                     renderQuestions(data.questions);
 
+                    // Show or hide the Auto-fill demo box based on file name
+                    const demoBox = document.getElementById('demoAutofillContainer');
+                    if (state.audioFile && state.audioFile.name === 'demo_mode_audio.wav') {
+                        demoBox.style.display = 'block';
+                    } else {
+                        demoBox.style.display = 'none';
+                    }
+
                     hideLoading();
                     inputScreen.style.display = 'none';
                     clarifyScreen.classList.add('active');
@@ -1480,6 +1496,33 @@
             if (confirm("Discard this session draft?")) {
                 resetApp();
             }
+        });
+
+        // Demo Autofill Listener
+        document.getElementById('btnDemoAutofill').addEventListener('click', () => {
+            const answers = [
+                "The client was dressed in casual clothes, looked neat and well-groomed, but was fidgeting with her fingers throughout the session. Her speech was a bit rapid and her voice was shaky whenever she talked about the upcoming exams, but otherwise her volume and flow were normal.",
+                "She was very cooperative and receptive to the CBT thought records we went over, and she actively participated in identifying her automatic thoughts. She did seem a little overwhelmed but was willing to try the behavioral sleep homework.",
+                "Compared to last month, she actually reported fewer panic episodes overall. But there's a temporary spike in her general anxiety right now specifically because of the exam pressure.",
+                "The primary driver is severe academic pressure, mixed with some perfectionist tendencies and a fear of failing her family's expectations. This is triggering her worry cycles and directly disrupting her sleep patterns.",
+                "In the next session, we will review her sleep logs, check on the homework, and continue cognitive restructuring for exam-related anxiety. No referrals are needed at this stage."
+            ];
+            
+            answers.forEach((ans, idx) => {
+                const textarea = document.getElementById(`q_answer_${idx}`);
+                if (textarea) {
+                    textarea.value = ans;
+                }
+            });
+            
+            const btn = document.getElementById('btnDemoAutofill');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = "✓ Auto-Filled!";
+            btn.style.backgroundColor = "#22c55e";
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.backgroundColor = "#3b82f6";
+            }, 1500);
         });
 
         // Loading Overlay Control

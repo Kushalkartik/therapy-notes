@@ -1202,7 +1202,7 @@
             if (!value) return;
             const cleaned = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
             setNestedValue(state.note, fieldPath, cleaned);
-            emrNoteText.value = compile_emr_note(state.note);
+            emrNoteText.value = compileEmrNoteInJS(state.note);
             renderClinicalDocument();
         };
 
@@ -1220,7 +1220,7 @@
             }
             
             setNestedValue(state.note, fieldPath, fallback);
-            emrNoteText.value = compile_emr_note(state.note);
+            emrNoteText.value = compileEmrNoteInJS(state.note);
             renderClinicalDocument();
         };
 
@@ -1267,7 +1267,7 @@
                 if (input) {
                     const newValue = input.value.trim();
                     setNestedValue(state.note, path, newValue);
-                    emrNoteText.value = compile_emr_note(state.note);
+                    emrNoteText.value = compileEmrNoteInJS(state.note);
                     renderClinicalDocument();
                 }
             } else if (action === 'cancel') {
@@ -1871,7 +1871,7 @@
             }
             lines.push(`SESSION CATEGORY: ${note.session_metadata.session_category}`);
 
-            return lines.join('\n\n');
+            return lines.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
         }
 
         // Render Clinical Document inside the container

@@ -4192,64 +4192,55 @@ async def begin_session(
         raise HTTPException(400, f"Unsupported audio file extension: {audio_ext}")
 
     # ── Demo Mode Intercept ──────────────────────────────────────────────────
-    if audio.filename == "demo_mode_audio.wav":
-        return BeginSessionResponse(
-            request_id="DEMO_MODE_REQUEST_123",
-            english_transcript=(
-                "Client is a 24-year-old female presenting with mild depressive symptoms and "
-                "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
-                "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
-                "We discussed starting CBT. I assigned sleep hygiene homework."
-            ),
-            scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
-            corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'GAD' spelling"],
-            duration_seconds=28.5,
-            complete=False,
-            questions=[
-                "You mentioned sleep is disturbed. Did the patient report early morning awakening, initial insomnia, or terminal insomnia?",
-                "Did you observe any psychomotor agitation or retardation during the session?"
-            ],
-            completeness_score=75,
-            missing_elements=["MSE Speech/Psychomotor", "Detailed Sleep Analysis"],
-            draft_note_json="MOCK_DRAFT_JSON_DEMO"
+    is_demo_mode = (audio.filename == "demo_mode_audio.wav")
+    
+    if is_demo_mode:
+        raw_english_transcript = (
+            "Client is a 24-year-old female presenting with mild depressive symptoms and "
+            "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
+            "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
+            "We discussed starting CBT. I assigned sleep hygiene homework."
+        )
+        duration = 28.5
+        image_bytes = None
+        image_ext = ".jpg"
+    else:
+        # ── Validate audio ────────────────────────────────────────────────────────
+        audio_bytes = await audio.read()
+        if not audio_bytes:
+            raise HTTPException(400, "Empty audio file received.")
+        if len(audio_bytes) > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(413, f"Audio file too large. Maximum allowed size is {MAX_FILE_SIZE_MB} MB.")
+
+        # ── Validate and read image (optional) ───────────────────────────────────
+        image_bytes = None
+        image_ext = ".jpg"
+        if scribble_image and scribble_image.filename and scribble_image.filename.strip():
+            img_ext = os.path.splitext(scribble_image.filename)[1].lower()
+            if img_ext not in ALLOWED_IMAGE_EXTENSIONS:
+                raise HTTPException(400, f"Unsupported image file extension: {img_ext}")
+            image_ext = img_ext
+            image_bytes = await scribble_image.read()
+            if image_bytes:
+                if len(image_bytes) > MAX_FILE_SIZE_BYTES:
+                    logger.warning(f"[{req_id}] Scribble image too large — skipping image correction")
+                    image_bytes = None
+                else:
+                    logger.info(f"[{req_id}] Scribble image: {len(image_bytes)/1024:.0f}KB | ext={image_ext}")
+
+        # ── Step 1: Transcribe audio (translating directly to English) ───────────
+        raw_english_transcript, duration = await transcribe_audio(
+            audio_bytes, audio.filename or "audio.m4a"
         )
 
-    # ── Validate audio ────────────────────────────────────────────────────────
-    audio_bytes = await audio.read()
-    if not audio_bytes:
-        raise HTTPException(400, "Empty audio file received.")
-    if len(audio_bytes) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(413, f"Audio file too large. Maximum allowed size is {MAX_FILE_SIZE_MB} MB.")
+        if not raw_english_transcript.strip():
+            raise HTTPException(
+                422,
+                "Could not transcribe audio. Ensure the recording is clear, not silent, "
+                "and in a supported format. Please try again."
+            )
 
-    # ── Validate and read image (optional) ───────────────────────────────────
-    image_bytes: Optional[bytes] = None
-    image_ext = ".jpg"
-    if scribble_image and scribble_image.filename and scribble_image.filename.strip():
-        img_ext = os.path.splitext(scribble_image.filename)[1].lower()
-        if img_ext not in ALLOWED_IMAGE_EXTENSIONS:
-            raise HTTPException(400, f"Unsupported image file extension: {img_ext}")
-        image_ext = img_ext
-        image_bytes = await scribble_image.read()
-        if image_bytes:
-            if len(image_bytes) > MAX_FILE_SIZE_BYTES:
-                logger.warning(f"[{req_id}] Scribble image too large — skipping image correction")
-                image_bytes = None
-            else:
-                logger.info(f"[{req_id}] Scribble image: {len(image_bytes)/1024:.0f}KB | ext={image_ext}")
-
-    # ── Step 1: Transcribe audio (translating directly to English) ───────────
-    raw_english_transcript, duration = await transcribe_audio(
-        audio_bytes, audio.filename or "audio.m4a"
-    )
-
-    if not raw_english_transcript.strip():
-        raise HTTPException(
-            422,
-            "Could not transcribe audio. Ensure the recording is clear, not silent, "
-            "and in a supported format. Please try again."
-        )
-
-    logger.info(f"[{req_id}] Transcribed & Translated: {len(raw_english_transcript)} chars")
+    logger.info(f"[{req_id}] Input transcript obtained (length: {len(raw_english_transcript)} chars)")
 
     # ── Step 4: Route based on explicitly selected session category ──
     detected_session_type = session_category if session_category in ("intake", "progress") else "progress"
@@ -4257,16 +4248,27 @@ async def begin_session(
 
     # ── Step 3 & 5: Run Call 1 (Correction) and Call 2 (Completeness Check) in PARALLEL ──
     logger.info(f"[{req_id}] Running transcript correction and completeness checks in parallel...")
-    correction_task = correct_transcript(
-        raw_transcript=raw_english_transcript,
-        image_bytes=image_bytes,
-        image_ext=image_ext,
-        custom_vocab=custom_vocab,
-        req_id=req_id,
-    )
+    
+    if is_demo_mode:
+        async def mock_correction_task():
+            return ScribbleCorrectionSchema(
+                corrected_transcript=raw_english_transcript,
+                scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
+                corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'GAD' spelling"]
+            )
+        correction_task = mock_correction_task()
+    else:
+        correction_task = correct_transcript(
+            raw_transcript=raw_english_transcript,
+            image_bytes=image_bytes,
+            image_ext=image_ext,
+            custom_vocab=custom_vocab,
+            req_id=req_id,
+        )
+
     completeness_task = check_completeness(
-        transcript=raw_english_transcript,  # Pass raw transcript to decouple Call 2 from Call 1
-        scribble_context="",                # Decouple Call 2 from Call 1
+        transcript=raw_english_transcript,
+        scribble_context="",
         session_type=detected_session_type,
         req_id=req_id,
     )
@@ -4402,103 +4404,7 @@ async def complete_note(
         raise HTTPException(400, "transcript or corrected_transcript field is required and cannot be empty.")
     transcript = actual_transcript
 
-    # ── Demo Mode Intercept ──────────────────────────────────────────────────
-    if begin_session_id == "DEMO_MODE_REQUEST_123":
-        session_metadata = SessionMetadataSchema(
-            session_type="individual",
-            session_category="progress",
-            documentation_standard="MHCA 2017 & RCI Standards"
-        )
-        client_presentation = ClientPresentationSchema(
-            chief_concern="Academic anxiety and mild depressive symptoms.",
-            mood="Client reported mood was overwhelmed and hopeless about her upcoming exams.",
-            affect="Anxious, congruent with mood and topics discussed.",
-            behaviour_and_speech=f"Appropriate attire, adequate eye contact. Speech flow: {follow_up_text or 'normal flow and volume'}.",
-            thought_content="Structured around academic stress and fear of failure. No active suicidal ideation or self-harm intent.",
-            insight_and_judgement="Insight is fair (acknowledges academic anxiety). Judgement is intact.",
-            significant_themes=["academic anxiety", "sleep disturbances", "fear of exam failure"]
-        )
-        risk_assessment = RiskAssessmentSchema(
-            suicidal_ideation="Denies active suicidal ideation or intent.",
-            self_harm="No self-harm tendencies reported.",
-            harm_to_others="No risk of harm to others.",
-            risk_level="None",
-            protective_factors=["Good family support", "Good academic history"],
-            safety_plan_discussed=False,
-            crisis_resources_provided=False,
-            crisis_helpline_shared=False
-        )
-        clinical_assessment = ClinicalAssessmentSchema(
-            clinical_formulation="24yo female experiencing significant academic stress leading to clinical anxiety symptoms and sleep disruption.",
-            working_diagnosis="Generalized Anxiety Disorder / Mild Depressive Episode",
-            icd11_code="6B00 / 6A70",
-            icd11_confidence="High",
-            icd11_confidence_reason="Meets diagnostic criteria for generalized anxiety related to specific environmental stressor.",
-            icd11_differential=["6B06 (Mixed Anxiety and Depressive Disorder)"],
-            progress_toward_goals="Initial stages of CBT cognitive restructuring goals.",
-            response_to_intervention="Engaged well during cognitive restructuring introduction."
-        )
-        intervention_log = InterventionLogSchema(
-            primary_modality="Cognitive Behavioral Therapy (CBT)",
-            specific_techniques=["Cognitive thought record planning", "Sleep hygiene education"],
-            session_structure="Structured around reviewing academic triggers and introducing behavioral coping mechanisms.",
-            client_engagement_level="High — client receptive to reframing thoughts."
-        )
-        plan = PlanSchema(
-            between_session_tasks="Log sleep schedule daily, complete one thought record when anxiety spikes.",
-            skills_to_practise=["Cognitive restructuring", "Stimulus control for sleep hygiene"],
-            next_session_focus="Review sleep log and practice cognitive reframing of exam-related thoughts.",
-            referrals="None",
-            safety_plan="Not required at current risk level.",
-            next_appointment="1 week from today"
-        )
-        
-        demo_note_str = (
-            "CLINICAL PROGRESS NOTE\n"
-            "======================\n"
-            "Patient Name: Demo Client\n"
-            "Date of Session: July 12, 2026\n"
-            "Session Category: Follow-up Session (Progress)\n\n"
-            "1. CLINICAL PRESENTATION & MSE:\n"
-            "- Presentation: 24-year-old female, dressed appropriately, maintains adequate eye contact.\n"
-            f"- Speech: Normal flow and volume (as confirmed: {follow_up_text or 'spontaneous and responsive'}).\n"
-            "- Mood: Client reported mood was overwhelmed and hopeless about her upcoming exams.\n"
-            "- Affect: Anxious, congruent with mood and topics discussed.\n"
-            "- Thought Content: Structured around academic stress and fear of failure. No active suicidal ideation or self-harm intent reported.\n"
-            "- Insight & Judgement: Insight is fair (acknowledges academic anxiety). Judgement is intact.\n\n"
-            "2. CURRENT SYMPTOMATOLOGY:\n"
-            "- Anxiety: Severe academic-related anxiety, somatic complaints include muscle tension and worry cycles.\n"
-            "- Sleep: Disturbed, characterized specifically by early morning awakening.\n"
-            "- Appetite: Mildly reduced, though nutritional intake is maintained.\n\n"
-            "3. INTERVENTION PLAN & TREATMENT FOCUS:\n"
-            "- Cognitive Restructuring: Initiated Cognitive Behavioral Therapy (CBT) techniques. Worked on identifying automatic negative thoughts (ANTs) regarding exam performance.\n"
-            "- Behavioral Interventions: Discussed sleep hygiene principles (restricting screen time, maintaining consistent sleep schedule to address early morning awakening).\n"
-            "- Assigned Homework: Sleep hygiene logging and cognitive thought records.\n\n"
-            "4. TREATMENT PLAN & NEXT SESSIONS:\n"
-            "- Frequency: Weekly follow-up sessions.\n"
-            "- Next Session Focus: Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.\n"
-            "======================\n"
-            "Documented by: TherapyNotes AI (MHCA 2017 & RCI Compliant)"
-        )
 
-        note_schema = ClinicalNoteSchema(
-            session_metadata=session_metadata,
-            client_presentation=client_presentation,
-            risk_assessment=risk_assessment,
-            clinical_assessment=clinical_assessment,
-            intervention_log=intervention_log,
-            plan=plan,
-            scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
-            formatted_note=demo_note_str
-        )
-
-        return CompleteNoteResponse(
-            request_id=req_id,
-            note=note_schema,
-            english_transcript=transcript,
-            scribble_context=scribble_context,
-            follow_up_answers_merged=follow_up_text,
-        )
 
     # ── Transcribe and translate audio follow-up answers ─────────────────────
     audio_answer_raw = ""

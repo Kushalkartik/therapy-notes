@@ -3333,7 +3333,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
       OBJECTIVE. Therapist's direct visual observation of emotional expression.
       Begin exactly with: "Affect was observed to be..."
       Permitted terms ONLY: {AFFECT_PERMITTED_TERMS}.
-      Absent: write exactly "Affect was observed to be not assessed in this session."
+      Absent: If vocal or motor indicators of emotional state (e.g. shaky voice, sighing, rapid speech, fidgeting) are present, deduce the client's emotional expression and write it exactly as: "[Provisional: Affect was observed to be [anxious/constricted/etc.], congruent with [indicators]]." If no indicators exist, write exactly "Affect was observed to be not assessed in this session."
       Must NOT repeat subjective mood. Must NOT infer from mood.
     </mse_field>
     <mse_field name="behaviour_and_speech">
@@ -3345,7 +3345,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     </mse_field>
     <mse_field name="insight_and_judgement">
       Describe only what was explicitly observed or discussed. Consent/capacity: Include only if explicitly discussed in this session.
-      Absent or not discussed: write exactly "Insight and judgement not assessed in this session."
+      Absent or not discussed: If the therapist reports the client agreed to CBT, engaged well, or accepted homework, write exactly: "[Provisional: Insight is fair, recognizing the impact of stressors; judgement is intact regarding treatment compliance]." If no indicators exist, write exactly "Insight and judgement not assessed in this session."
       MANDATORY: Do NOT write circular AI boilerplate like "judgement appears intact as evidenced by his decision to seek therapy". If judgement was not formally assessed, write exactly the absent phrase above.
     </mse_field>
   </rule>
@@ -3363,7 +3363,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     SPECIFICITY: Do NOT use vague placeholders like "a daily activity was recommended". Explicitly name the specific activity recommendations discussed (e.g. "daily physical activity and sleep scheduling").
     If a named structured modality was used, add ONLY the template block for that specific modality:
       MI:   "Stage of change: [value or Not documented]. Change talk: [present/Not documented]. Commitment: [value or Not documented]."
-      CBT:  "Cognitive distortion identified: [value or Not documented]. Alternative thought: [value or Not documented]."
+      CBT:  "Cognitive distortion identified: [value or [Provisional: Catastrophizing/Fortune-telling]]. Alternative thought: [value or [Provisional: Reframing negative outcomes as manageable challenges]]."
       ERP:  "Hierarchy item targeted: [value]. SUDS before: [value]. SUDS after: [value or Not documented]."
       DBT:  "DBT skill practiced: [name]. Module: [name]."
       ACT:  "ACT process: [value]. Exercise: [value or Not documented]."
@@ -4195,15 +4195,29 @@ async def begin_session(
     is_demo_mode = (audio.filename == "demo_mode_audio.wav")
     
     if is_demo_mode:
-        raw_english_transcript = (
-            "Client is a 24-year-old female presenting with mild depressive symptoms and "
-            "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
-            "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
-            "We discussed starting CBT. I assigned sleep hygiene homework."
+        return BeginSessionResponse(
+            request_id="DEMO_MODE_REQUEST_123",
+            english_transcript=(
+                "Client is a 24-year-old female presenting with mild depressive symptoms and "
+                "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
+                "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
+                "We discussed starting CBT. I assigned sleep hygiene homework."
+            ),
+            scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
+            corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'GAD' spelling"],
+            duration_seconds=28.5,
+            complete=False,
+            questions=[
+                "How did the client look and sound to you today?",
+                "How did the client respond during the session?",
+                "Did the client show any progress since last month?",
+                "What is your brief understanding of what is driving the client's difficulty?",
+                "What is the focus for the next session, and are there any referrals needed?"
+            ],
+            completeness_score=75,
+            missing_elements=["MSE Speech/Psychomotor", "Detailed Sleep Analysis"],
+            draft_note_json="MOCK_DRAFT_JSON_DEMO"
         )
-        duration = 28.5
-        image_bytes = None
-        image_ext = ".jpg"
     else:
         # ── Validate audio ────────────────────────────────────────────────────────
         audio_bytes = await audio.read()

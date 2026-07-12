@@ -726,6 +726,80 @@
                 display: block !important;
             }
         }
+
+        /* Provisional Suggestions Style */
+        .provisional-container {
+            background-color: #eff6ff;
+            border: 1px dashed #60a5fa;
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-top: 6px;
+            position: relative;
+            font-family: 'Inter', sans-serif;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            transition: all 0.2s ease;
+        }
+        .provisional-container:hover {
+            border-color: #3b82f6;
+            background-color: #f5f9ff;
+        }
+        .provisional-tag {
+            font-size: 10px;
+            font-weight: 700;
+            color: #2563eb;
+            background-color: #dbeafe;
+            padding: 3px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+        .provisional-text {
+            font-size: 13px;
+            color: #1e3a8a;
+            line-height: 1.5;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+        .provisional-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-prov {
+            border: none;
+            padding: 5px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-prov:hover {
+            opacity: 0.9;
+            transform: translateY(-0.5px);
+        }
+        .btn-prov:active {
+            transform: translateY(0);
+        }
+        .btn-prov-accept {
+            background-color: #2563eb;
+            color: white;
+        }
+        .btn-prov-reject {
+            background-color: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-prov-edit {
+            background-color: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
@@ -1076,6 +1150,96 @@
                 .replace(/"/g, "&quot;")
                 .replace(/'/g, "&#039;");
         }
+
+        // Provisional suggestions rendering and action handlers
+        function renderFieldWithProvisional(fieldPath, value, fallback) {
+            if (!value || value.trim() === "") return `<div class="doc-field-value">${escapeHtml(fallback)}</div>`;
+            
+            const match = value.match(/\[Provisional:\s*([\s\S]*?)\]/);
+            if (match) {
+                // Highlight suggestion blocks in display
+                const displayHtml = escapeHtml(value).replace(/\[Provisional:\s*([\s\S]*?)\]/g, `<span style="background-color: #dbeafe; color: #1e3a8a; padding: 2px 6px; border-radius: 4px; font-weight: 600; border: 1px solid #bfdbfe;">$1</span>`);
+                
+                // Clean representations
+                const cleanValue = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
+                const cleanFallback = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, fallback);
+                
+                const escapedPath = fieldPath.replace(/'/g, "\\'");
+                const escapedCleanValue = cleanValue.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                const escapedCleanFallback = cleanFallback.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                
+                return `
+                    <div class="provisional-container" id="prov_card_${fieldPath}">
+                        <div style="display: flex; justify-content: space-between; align-items: start;">
+                            <span class="provisional-tag">💡 Co-Pilot Suggestion</span>
+                        </div>
+                        <div class="provisional-text" id="prov_text_${fieldPath}">${displayHtml}</div>
+                        <div class="provisional-actions no-print">
+                            <button onclick="acceptProvisional('${escapedPath}', '${escapedCleanValue}')" class="btn-prov btn-prov-accept">✓ Accept</button>
+                            <button onclick="rejectProvisional('${escapedPath}', '${escapedCleanFallback}')" class="btn-prov btn-prov-reject">✗ Reject</button>
+                            <button onclick="editProvisional('${escapedPath}')" class="btn-prov btn-prov-edit">✎ Edit</button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            return `<div class="doc-field-value" id="field_val_${fieldPath}">${escapeHtml(value)}</div>`;
+        }
+
+        function setNestedValue(obj, path, value) {
+            const parts = path.split('.');
+            let current = obj;
+            for (let i = 0; i < parts.length - 1; i++) {
+                current = current[parts[i]];
+            }
+            current[parts[parts.length - 1]] = value;
+        }
+
+        window.acceptProvisional = function(fieldPath, suggestion) {
+            setNestedValue(state.note, fieldPath, suggestion);
+            emrNoteText.value = compile_emr_note(state.note);
+            renderClinicalDocument();
+        };
+
+        window.rejectProvisional = function(fieldPath, fallback) {
+            setNestedValue(state.note, fieldPath, fallback);
+            emrNoteText.value = compile_emr_note(state.note);
+            renderClinicalDocument();
+        };
+
+        window.editProvisional = function(fieldPath) {
+            const parts = fieldPath.split('.');
+            let value = state.note;
+            for (const part of parts) {
+                value = value[part];
+            }
+            
+            const match = value.match(/\[Provisional:\s*([\s\S]*?)\]/);
+            const textToEdit = match ? match[1].trim() : value;
+            
+            const card = document.getElementById(`prov_card_${fieldPath}`);
+            if (card) {
+                card.innerHTML = `
+                    <span class="provisional-tag" style="background-color: #f1f5f9; color: #475569;">✎ Edit Suggestion</span>
+                    <textarea class="section-textarea" id="prov_input_${fieldPath}" style="width: 100%; min-height: 80px; margin-bottom: 8px; font-size: 13px; font-family: 'Inter', sans-serif;">${escapeHtml(textToEdit)}</textarea>
+                    <div class="provisional-actions no-print">
+                        <button onclick="saveProvisionalEdit('${fieldPath}')" class="btn-prov btn-prov-accept">Save</button>
+                        <button onclick="renderClinicalDocument()" class="btn-prov btn-prov-reject">Cancel</button>
+                    </div>
+                `;
+                setTimeout(() => document.getElementById(`prov_input_${fieldPath}`).focus(), 50);
+            }
+        };
+
+        window.saveProvisionalEdit = function(fieldPath) {
+            const input = document.getElementById(`prov_input_${fieldPath}`);
+            if (input) {
+                const newValue = input.value.trim();
+                setNestedValue(state.note, fieldPath, newValue);
+                emrNoteText.value = compile_emr_note(state.note);
+                renderClinicalDocument();
+            }
+        };
 
         // Audio File Handling
         audioUploadArea.addEventListener('click', () => audioFileInput.click());
@@ -1985,7 +2149,7 @@
                                 </div>
                                 <div class="doc-field">
                                     <div class="doc-field-label">Affect</div>
-                                    <div class="doc-field-value">${escapeHtml(cp.affect)}</div>
+                                    ${renderFieldWithProvisional('client_presentation.affect', cp.affect, 'Affect was observed to be not assessed in this session.')}
                                 </div>
                             </div>
                             <div class="doc-field" style="margin-top: 1rem;">
@@ -1998,7 +2162,7 @@
                             </div>
                             <div class="doc-field" style="margin-top: 1rem;">
                                 <div class="doc-field-label">Insight & Judgement</div>
-                                <div class="doc-field-value">${escapeHtml(cp.insight_and_judgement)}</div>
+                                ${renderFieldWithProvisional('client_presentation.insight_and_judgement', cp.insight_and_judgement, 'Insight and judgement not assessed in this session.')}
                             </div>
                             ${themesHtml ? `
                             <div class="doc-field" style="margin-top: 1rem;">
@@ -2069,7 +2233,7 @@
                             </div>
                             <div class="doc-field" style="margin-top: 1rem;">
                                 <div class="doc-field-label">Session Structure</div>
-                                <div class="doc-field-value">${escapeHtml(il.session_structure)}</div>
+                                ${renderFieldWithProvisional('intervention_log.session_structure', il.session_structure, 'None documented.')}
                             </div>
                         </div>
 

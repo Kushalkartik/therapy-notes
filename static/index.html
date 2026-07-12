@@ -729,6 +729,17 @@
                 </div>
             </div>
 
+            <!-- Professional Validation Phase Disclaimer Banner -->
+            <div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: start; gap: 10px; text-align: left; font-family: 'Inter', sans-serif;">
+                <span style="font-size: 18px; line-height: 1;">📢</span>
+                <div>
+                    <h4 style="margin: 0 0 4px 0; font-size: 13px; font-weight: 700; color: #1e40af; font-family: 'Inter', sans-serif;">Clinical Validation Sandbox</h4>
+                    <p style="margin: 0; font-size: 12px; line-height: 1.4; color: #1e3a8a; font-family: 'Inter', sans-serif;">
+                        This platform is currently undergoing active clinical validation. We are seeking professional critiques, medical advisory input, and feature recommendations. Please share your suggestions with us!
+                    </p>
+                </div>
+            </div>
+
             <div class="card">
                 <h2 style="margin-bottom: 1.5rem; font-size: 16px; color: var(--text-primary); font-weight: 600;">Session Documentation</h2>
 
@@ -754,6 +765,11 @@
                         <div class="upload-text">Drop audio file or click to browse</div>
                         <div class="upload-subtext">Supported: MP3, WAV, M4A, OGG, WEBM (Max 50MB)</div>
                         <div id="audioFileInfo" class="hidden"></div>
+                    </div>
+                    <div style="text-align: center; margin-top: 10px; margin-bottom: 5px;">
+                        <button type="button" id="loadSampleDataBtn" onclick="loadSampleData()" style="background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: 'Inter', sans-serif;">
+                            💡 Try with Sample Session Data
+                        </button>
                     </div>
                     <input type="file" id="audioFileInput" class="hidden" accept=".mp3,.wav,.m4a,.ogg,.webm,.aac,.flac">
                     
@@ -2373,6 +2389,33 @@
 
         function closePwaHelpModal() {
             document.getElementById('pwaHelpModal').style.display = 'none';
+        }
+
+        function loadSampleData() {
+            const dummyAudio = new Blob(["silent sample"], { type: 'audio/wav' });
+            state.audioFile = new File([dummyAudio], "demo_mode_audio.wav", { type: 'audio/wav' });
+            state.audioBlob = null;
+
+            const dummyScribble = new Blob(["silent image"], { type: 'image/png' });
+            state.scribbleFile = new File([dummyScribble], "demo_mode_scribble.png", { type: 'image/png' });
+
+            audioFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Audio Dictation (28s)</span>`;
+            audioFileInfo.classList.remove('hidden');
+
+            scribbleFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Scribble Pad Notes</span>`;
+            scribbleFileInfo.classList.remove('hidden');
+
+            updateGenerateButton();
+
+            // Notify user with a toast
+            const toast = document.createElement('div');
+            toast.style.cssText = "position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 30px; font-size: 13px; font-weight: 600; z-index: 100000; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3); transition: opacity 0.3s; font-family: 'Inter', sans-serif;";
+            toast.innerText = "💡 Sample session loaded! Click 'Generate Note' below.";
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
         }
     </script>
 

@@ -4191,6 +4191,25 @@ async def begin_session(
     if audio_ext not in ALLOWED_AUDIO_EXTENSIONS:
         raise HTTPException(400, f"Unsupported audio file extension: {audio_ext}")
 
+    # ── Demo Mode Intercept ──────────────────────────────────────────────────
+    if audio.filename == "demo_mode_audio.wav":
+        return {
+            "complete": False,
+            "questions": [
+                "You mentioned sleep is disturbed. Did the patient report early morning awakening, initial insomnia, or terminal insomnia?",
+                "Did you observe any psychomotor agitation or retardation during the session?"
+            ],
+            "english_transcript": (
+                "Client is a 24-year-old female presenting with mild depressive symptoms and "
+                "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
+                "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
+                "We discussed starting CBT. I assigned sleep hygiene homework."
+            ),
+            "scribble_context": "Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
+            "draft_note_json": "MOCK_DRAFT_JSON_DEMO",
+            "request_id": "DEMO_MODE_REQUEST_123"
+        }
+
     # ── Validate audio ────────────────────────────────────────────────────────
     audio_bytes = await audio.read()
     if not audio_bytes:
@@ -4378,6 +4397,41 @@ async def complete_note(
     if not actual_transcript or not actual_transcript.strip():
         raise HTTPException(400, "transcript or corrected_transcript field is required and cannot be empty.")
     transcript = actual_transcript
+
+    # ── Demo Mode Intercept ──────────────────────────────────────────────────
+    if begin_session_id == "DEMO_MODE_REQUEST_123":
+        demo_note = (
+            "CLINICAL PROGRESS NOTE\n"
+            "----------------------\n"
+            "Patient Name: Demo Client\n"
+            "Date of Session: July 12, 2026\n"
+            "Session Category: Follow-up Session (Progress)\n\n"
+            "1. CLINICAL PRESENTATION & MSE:\n"
+            "- Presentation: 24-year-old female, dressed appropriately, maintains adequate eye contact.\n"
+            f"- Speech: Normal flow and volume (as confirmed: {follow_up_text or 'spontaneous and responsive'}).\n"
+            "- Mood: Self-reported as 'overwhelmed' and 'hopeless' about upcoming academic examinations.\n"
+            "- Affect: Anxious, congruent with mood and topics discussed.\n"
+            "- Thought Content: Structured around academic stress and fear of failure. No active suicidal ideation or self-harm intent reported.\n"
+            "- Perception: No perceptual abnormalities reported or observed.\n"
+            "- Insight & Judgement: Insight is fair (acknowledges academic anxiety). Judgement is intact.\n\n"
+            "2. CURRENT SYMPTOMATOLOGY:\n"
+            "- Anxiety: Severe academic-related anxiety, somatic complaints include muscle tension and worry cycles.\n"
+            "- Sleep: Disturbed, characterized specifically by early morning awakening.\n"
+            "- Appetite: Mildly reduced, though nutritional intake is maintained.\n\n"
+            "3. INTERVENTION PLAN & TREATMENT FOCUS:\n"
+            "- Cognitive Restructuring: Initiated Cognitive Behavioral Therapy (CBT) techniques. Worked on identifying automatic negative thoughts (ANTs) regarding exam performance.\n"
+            "- Behavioral Interventions: Discussed sleep hygiene principles (restricting screen time, maintaining consistent sleep schedule to address early morning awakening).\n"
+            "- Assigned Homework: Sleep hygiene logging and cognitive thought records.\n\n"
+            "4. TREATMENT PLAN & NEXT SESSIONS:\n"
+            "- Frequency: Weekly follow-up sessions.\n"
+            "- Next Session Focus: Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.\n"
+            "----------------------\n"
+            "Documented by: TherapyNotes AI (MHCA 2017 & RCI Compliant)"
+        )
+        return {
+            "note": demo_note,
+            "corrections_made": "Successfully integrated therapist's clarifications: " + (follow_up_text or "No additional clarifications needed.")
+        }
 
     # ── Transcribe and translate audio follow-up answers ─────────────────────
     audio_answer_raw = ""

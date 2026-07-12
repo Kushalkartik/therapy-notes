@@ -774,6 +774,7 @@
                         </div>
                     </div>
                     <input type="file" id="scribbleFileInput" class="hidden" accept=".jpg,.jpeg,.png,.webp,.heic,.heif">
+                    <input type="file" id="scribbleCameraInput" class="hidden" accept="image/*" capture="environment">
                     
                     <div id="scribblePreviewBox" class="image-preview-box">
                         <img id="scribblePreview" src="" alt="Scribble Preview">
@@ -961,6 +962,7 @@
         const audioTimer = document.getElementById('audioTimer');
 
         const scribbleFileInput = document.getElementById('scribbleFileInput');
+        const scribbleCameraInput = document.getElementById('scribbleCameraInput');
         const scribbleUploadArea = document.getElementById('scribbleUploadArea');
         const scribbleFileInfo = document.getElementById('scribbleFileInfo');
         const scribblePreviewBox = document.getElementById('scribblePreviewBox');
@@ -1028,8 +1030,25 @@
             updateGenerateButton();
         }
 
+        // Mobile Device Check Helper
+        function isMobileDevice() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        // Hide QR code option if user is on mobile
+        if (isMobileDevice()) {
+            const qrBtn = document.getElementById('qrBridgeBtn');
+            if (qrBtn) qrBtn.style.display = 'none';
+        }
+
         // Scribble File Handling
-        scribbleUploadArea.addEventListener('click', () => scribbleFileInput.click());
+        scribbleUploadArea.addEventListener('click', () => {
+            if (isMobileDevice()) {
+                openScribbleChoiceModal();
+            } else {
+                scribbleFileInput.click();
+            }
+        });
         scribbleUploadArea.addEventListener('dragover', (e) => {
             e.preventDefault();
         });
@@ -1041,6 +1060,11 @@
             }
         });
         scribbleFileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleScribbleFile(e.target.files[0]);
+            }
+        });
+        scribbleCameraInput.addEventListener('change', (e) => {
             if (e.target.files.length > 0) {
                 handleScribbleFile(e.target.files[0]);
             }
@@ -2200,6 +2224,7 @@
             // Reset file input objects
             audioFileInput.value = '';
             scribbleFileInput.value = '';
+            scribbleCameraInput.value = '';
             customVocabInput.value = '';
 
             // Reset session type elements
@@ -2276,6 +2301,14 @@
             };
         }
 
+        function openScribbleChoiceModal() {
+            document.getElementById('scribbleChoiceModal').style.display = 'flex';
+        }
+
+        function closeScribbleChoiceModal() {
+            document.getElementById('scribbleChoiceModal').style.display = 'none';
+        }
+
         function closeQRBridgeModal() {
             document.getElementById('qrBridgeModal').style.display = 'none';
             if (currentBridgeSocket) {
@@ -2332,6 +2365,20 @@
             </div>
             <div id="mic-error-details" style="margin-bottom: 20px; font-size: 11px; color: #ef4444; font-family: monospace; background: #fee2e2; padding: 10px; border-radius: 8px; border: 1px solid #fca5a5; text-align: left; word-break: break-all;"></div>
             <button type="button" style="padding: 10px 20px; font-size: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="closeMicHelpModal()">Got it</button>
+        </div>
+    </div>
+
+    <!-- Scribble Mobile Choice Modal -->
+    <div id="scribbleChoiceModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; font-family: 'Inter', sans-serif;">
+        <div style="background: white; padding: 24px; border-radius: 16px; max-width: 360px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+            <h3 style="margin-bottom: 20px; font-weight: 700; font-size: 1.1rem; color: #1e293b;">Upload Scribble Pad</h3>
+            <button type="button" style="display: block; width: 100%; padding: 14px; margin-bottom: 12px; font-size: 14px; background: #2563eb; color: white; border: none; border-radius: 10px; font-weight: 600; cursor: pointer;" onclick="closeScribbleChoiceModal(); document.getElementById('scribbleCameraInput').click();">
+                📸 Take Photo with Camera
+            </button>
+            <button type="button" style="display: block; width: 100%; padding: 14px; margin-bottom: 20px; font-size: 14px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 10px; font-weight: 600; cursor: pointer;" onclick="closeScribbleChoiceModal(); document.getElementById('scribbleFileInput').click();">
+                🖼️ Choose from Gallery
+            </button>
+            <button type="button" style="padding: 8px 16px; font-size: 12px; background: none; color: #ef4444; border: none; font-weight: 600; cursor: pointer;" onclick="closeScribbleChoiceModal()">Cancel</button>
         </div>
     </div>
 </body>

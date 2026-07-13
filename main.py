@@ -4008,7 +4008,7 @@ def _new_req_id() -> str:
 # ENDPOINTS
 # ─────────────────────────────────────────────────────────────────────────────
 
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 @app.get("/health", tags=["Health"], summary="API health check")
 def health():
@@ -4031,12 +4031,18 @@ async def ping():
 
 
 @app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
 def serve_ui():
     static_file = os.path.join(BASE_DIR, "static", "index.html")
     if os.path.exists(static_file):
         with open(static_file, "r", encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
     return HTMLResponse(content="<h1>TherapyNotes API running. frontend static/index.html not found.</h1>")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def serve_robots():
+    return PlainTextResponse("User-agent: *\nAllow: /")
 
 
 @app.get("/mobile-upload", include_in_schema=False)

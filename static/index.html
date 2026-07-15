@@ -1780,6 +1780,7 @@
             const r = note.risk_assessment;
             const il = note.intervention_log;
             const pl = note.plan;
+            const hist = note.past_history;
 
             const ASSESSMENT_PLACEHOLDERS = new Set([
                 "none documented", "not applicable", "not applicable at this stage",
@@ -1820,175 +1821,304 @@
                 return text;
             }
 
-            // DATA
-            const dataLines = ["DATA:"];
-            if (p.chief_concern && p.chief_concern.trim()) {
-                dataLines.push(`- CHIEF CONCERN: ${clean(p.chief_concern)}`);
-            }
-            
-            const mseLines = [];
-            if (p.mood && p.mood.trim() && p.mood.trim() !== "Client's mood not explicitly reported in this session." && p.mood.trim() !== "Client's mood not reported in this session.") {
-                mseLines.push(`  * Mood (Subjective): ${clean(p.mood)}`);
-            }
-            if (p.affect && p.affect.trim() && p.affect.trim() !== "Affect not documented in this session." && p.affect.trim() !== "Affect not assessed in this session.") {
-                mseLines.push(`  * Affect (Objective): ${clean(p.affect)}`);
-            }
-            if (p.behaviour_and_speech && p.behaviour_and_speech.trim() && p.behaviour_and_speech.trim() !== "Behavioural observations and speech characteristics not documented in this session." && p.behaviour_and_speech.trim() !== "Behaviour and speech characteristics not reported in this session.") {
-                mseLines.push(`  * Behaviour & Speech: ${clean(p.behaviour_and_speech)}`);
-            }
-            const thoughtVal = p.thought_content ? p.thought_content.trim() : "";
-            if (!thoughtVal || thoughtVal === "No specific thought content reported in this session.") {
-                mseLines.push("  * Thought Content: Not formally assessed in this session.");
-            } else {
-                mseLines.push(`  * Thought Content: ${clean(thoughtVal)}`);
-            }
-            const insightVal = p.insight_and_judgement ? p.insight_and_judgement.trim() : "";
-            if (!insightVal || insightVal === "Consent discussion not documented in this session." || insightVal === "Insight and judgement not assessed in this session.") {
-                mseLines.push("  * Insight & Judgement: Not formally assessed in this session.");
-            } else {
-                mseLines.push(`  * Insight & Judgement: ${clean(insightVal)}`);
-            }
+            const isIntake = (note.session_metadata.session_category || "").toLowerCase().includes("intake");
 
-            if (mseLines.length > 0) {
+            if (isIntake) {
+                // ──────────────── INTAKE LAYOUT ────────────────
+                const lines = [];
+
+                // DATA
+                const dataLines = ["DATA:"];
+                if (p.chief_concern && p.chief_concern.trim()) {
+                    dataLines.push(`- CHIEF CONCERN: ${clean(p.chief_concern)}`);
+                }
+
+                if (hist) {
+                    dataLines.push("- PAST HISTORY:");
+                    dataLines.push(`  * Psychiatric History: ${clean(hist.psychiatric_history)}`);
+                    dataLines.push(`  * Medical History: ${clean(hist.medical_history)}`);
+                    dataLines.push(`  * Family History: ${clean(hist.family_history)}`);
+                    dataLines.push(`  * Social & Developmental History: ${clean(hist.social_developmental_history)}`);
+                    dataLines.push(`  * Substance Use History: ${clean(hist.substance_use_history)}`);
+                }
+
                 dataLines.push("- MENTAL STATUS EXAMINATION (MSE):");
-                dataLines.push(...mseLines);
-            }
+                dataLines.push(`  * Appearance: ${clean(p.appearance)}`);
+                dataLines.push(`  * Behaviour & Speech: ${clean(p.behaviour_and_speech)}`);
+                dataLines.push(`  * Mood (Subjective): ${clean(p.mood)}`);
+                dataLines.push(`  * Affect (Objective): ${clean(p.affect)}`);
+                dataLines.push(`  * Thought Process: ${clean(p.thought_process)}`);
+                dataLines.push(`  * Thought Content: ${clean(p.thought_content)}`);
+                dataLines.push(`  * Perceptual Status: ${clean(p.perceptions)}`);
+                dataLines.push(`  * Cognition & Orientation: ${clean(p.cognition_orientation)}`);
+                dataLines.push(`  * Insight & Judgement: ${clean(p.insight_and_judgement)}`);
 
-            const themes = (p.significant_themes && p.significant_themes.length > 0) ? p.significant_themes.join('; ') : '';
-            if (themes.trim()) {
-                dataLines.push(`- SIGNIFICANT THEMES: ${themes.trim()}`);
-            }
+                const themes = (p.significant_themes && p.significant_themes.length > 0) ? p.significant_themes.join('; ') : '';
+                if (themes.trim()) {
+                    dataLines.push(`- SIGNIFICANT THEMES: ${themes.trim()}`);
+                }
 
-            const interventionsLines = [];
-            if (il.primary_modality && il.primary_modality.trim()) {
-                interventionsLines.push(`  * Modality: ${clean(il.primary_modality)}`);
-            }
-            const techniques = (il.specific_techniques && il.specific_techniques.length > 0) ? il.specific_techniques.join(', ') : '';
-            if (techniques.trim()) {
-                interventionsLines.push(`  * Techniques: ${clean(techniques)}`);
-            }
-            if (il.session_structure && il.session_structure.trim()) {
-                interventionsLines.push(`  * Structure: ${clean(il.session_structure)}`);
-            }
-            if (il.client_engagement_level && il.client_engagement_level.trim()) {
-                interventionsLines.push(`  * Engagement: ${clean(il.client_engagement_level)}`);
-            }
+                const interventionsLines = [];
+                if (il.primary_modality && il.primary_modality.trim()) {
+                    interventionsLines.push(`  * Modality: ${clean(il.primary_modality)}`);
+                }
+                const techniques = (il.specific_techniques && il.specific_techniques.length > 0) ? il.specific_techniques.join(', ') : '';
+                if (techniques.trim()) {
+                    interventionsLines.push(`  * Techniques: ${clean(techniques)}`);
+                }
+                if (il.session_structure && il.session_structure.trim()) {
+                    interventionsLines.push(`  * Structure: ${clean(il.session_structure)}`);
+                }
+                if (il.client_engagement_level && il.client_engagement_level.trim()) {
+                    interventionsLines.push(`  * Engagement: ${clean(il.client_engagement_level)}`);
+                }
 
-            if (interventionsLines.length > 0) {
-                dataLines.push("- INTERVENTIONS & SESSION FLOW:");
-                dataLines.push(...interventionsLines);
-            }
+                if (interventionsLines.length > 0) {
+                    dataLines.push("- INTERVENTIONS & SESSION FLOW:");
+                    dataLines.push(...interventionsLines);
+                }
 
-            let dataSection = dataLines.join('\n');
-            dataSection = dataSection.replace(/\.{2,}/g, '.');
+                lines.push(dataLines.join('\n'));
 
-            // ASSESSMENT
-            const assessmentLines = ["ASSESSMENT:"];
-            if (a.clinical_formulation && a.clinical_formulation.trim()) {
-                assessmentLines.push(`- CLINICAL FORMULATION: ${clean(a.clinical_formulation)}`);
-            }
-            if (!isAssessmentPlaceholder(a.progress_toward_goals)) {
-                assessmentLines.push(`- PROGRESS TOWARD GOALS: ${clean(a.progress_toward_goals)}`);
-            }
-            if (!isAssessmentPlaceholder(a.response_to_intervention)) {
-                assessmentLines.push(`- RESPONSE TO INTERVENTION: ${clean(a.response_to_intervention)}`);
-            }
-            if (a.working_diagnosis && a.working_diagnosis.trim()) {
-                assessmentLines.push(`- WORKING DIAGNOSIS: ${clean(a.working_diagnosis)}`);
-            }
-            let assessmentSection = assessmentLines.join('\n');
-            assessmentSection = assessmentSection.replace(/\.{2,}/g, '.');
+                // RISK ASSESSMENT
+                const riskLines = ["RISK ASSESSMENT:"];
+                riskLines.push(`- RISK LEVEL: ${clean(r.risk_level)}`);
+                riskLines.push(`- SUICIDAL IDEATION STATUS: ${clean(r.suicidal_ideation_status)}`);
+                riskLines.push(`- SELF-HARM STATUS: ${clean(r.self_harm_status)}`);
+                riskLines.push(`- HARM TO OTHERS STATUS: ${clean(r.harm_to_others_status)}`);
+                riskLines.push(`- LETHALITY ASSESSMENT: ${clean(r.lethality_assessment)}`);
+                riskLines.push(`- CLINICAL REASONING: ${clean(r.clinical_reasoning)}`);
 
-            // PLAN
-            const planLines = ["PLAN:"];
-            if (pl.between_session_tasks && pl.between_session_tasks.trim()) {
-                planLines.push(`- BETWEEN-SESSION TASKS: ${clean(pl.between_session_tasks)}`);
-            }
-            const skills = (pl.skills_to_practise && pl.skills_to_practise.length > 0) ? pl.skills_to_practise.join(', ') : '';
-            if (skills.trim()) {
-                planLines.push(`- SKILLS TO PRACTISE: ${clean(skills)}`);
-            }
-            let cleanedNextFocus = clean(pl.next_session_focus);
-            if (!cleanedNextFocus || cleanedNextFocus === "None documented") {
-                cleanedNextFocus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.";
-            }
-            planLines.push(`- NEXT SESSION FOCUS: ${cleanedNextFocus}`);
-            if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
-                planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
-            }
-            if (pl.safety_plan && pl.safety_plan.trim() && !["none documented", "none"].includes(pl.safety_plan.trim().toLowerCase().replace(/\.$/, ''))) {
-                planLines.push(`- SAFETY PLAN: ${clean(pl.safety_plan)}`);
-            }
-            
-            const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
-            const isPlaceholderApp = [
-                "none documented", "not reported in session summary", "",
-                "not scheduled", "not scheduled — therapist to confirm with client",
-                "not scheduled - therapist to confirm with client",
-                "not scheduled — therapist to confirm with the client",
-                "not scheduled - therapist to confirm with the client",
-            ].includes(nextAppStr) || nextAppStr.includes("not scheduled");
+                const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
+                if (protective && protective !== "None documented" && protective !== "None") {
+                    riskLines.push(`- PROTECTIVE FACTORS: ${clean(protective)}`);
+                }
+                if (r.safety_plan_details && r.safety_plan_details.toLowerCase() !== "none documented" && r.safety_plan_details.trim() !== "") {
+                    riskLines.push(`- SAFETY PLAN DETAILS: ${clean(r.safety_plan_details)}`);
+                }
 
-            if (!isPlaceholderApp && pl.next_appointment && pl.next_appointment.trim()) {
-                planLines.push(`- NEXT APPOINTMENT: ${clean(pl.next_appointment)}`);
-            }
-            let planSection = planLines.join('\n');
-            planSection = planSection.replace(/\.{2,}/g, '.');
+                const actions = [];
+                if (r.safety_plan_discussed) actions.push("Safety plan discussed");
+                if (r.crisis_resources_provided) actions.push("Crisis resources provided");
+                if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
+                if (actions.length > 0) {
+                    riskLines.push(`- CRISIS PROTOCOLS: ${actions.join('; ')}.`);
+                }
 
-            // RISK
-            const riskLines = ["RISK ASSESSMENT:"];
-            riskLines.push(`- RISK LEVEL: ${clean(r.risk_level)}`);
-            if (r.suicidal_ideation && r.suicidal_ideation !== "None documented" && r.suicidal_ideation !== "Not reported in session summary") {
-                riskLines.push(`- SUICIDAL IDEATION: ${clean(r.suicidal_ideation)}`);
-            }
-            if (r.self_harm && r.self_harm !== "None documented" && r.self_harm !== "Not reported in session summary") {
-                riskLines.push(`- SELF-HARM: ${clean(r.self_harm)}`);
-            }
-            if (r.harm_to_others && r.harm_to_others !== "None documented" && r.harm_to_others !== "Not reported in session summary") {
-                riskLines.push(`- HARM TO OTHERS: ${clean(r.harm_to_others)}`);
-            }
-            const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
-            if (protective && protective !== "None documented" && protective !== "None") {
-                riskLines.push(`- PROTECTIVE FACTORS: ${clean(protective)}`);
-            }
-            const actions = [];
-            if (r.safety_plan_discussed) actions.push("Safety plan discussed");
-            if (r.crisis_resources_provided) actions.push("Crisis resources provided");
-            if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
-            if (actions.length > 0) {
-                riskLines.push(`- CRISIS PROTOCOLS: ${actions.join('; ')}.`);
-            }
-            let riskSection = riskLines.join('\n');
-            riskSection = riskSection.replace(/\.{2,}/g, '.');
+                lines.push(riskLines.join('\n'));
 
-            const lines = [];
-            if (dataLines.length > 1) lines.push(dataSection);
-            if (assessmentLines.length > 1) lines.push(assessmentSection);
-            if (planLines.length > 1) lines.push(planSection);
-            if (riskLines.length > 1) lines.push(riskSection);
+                // ASSESSMENT
+                const assessmentLines = ["ASSESSMENT:"];
+                if (a.clinical_formulation && a.clinical_formulation.trim()) {
+                    assessmentLines.push(`- CLINICAL FORMULATION: ${clean(a.clinical_formulation)}`);
+                }
+                if (a.working_diagnosis && a.working_diagnosis.trim()) {
+                    assessmentLines.push(`- WORKING DIAGNOSIS: ${clean(a.working_diagnosis)}`);
+                }
+                lines.push(assessmentLines.join('\n'));
 
-            // ICD
-            const icdLines = [];
-            const confidence = a.icd11_confidence || "Low";
-            const confidenceBadge = {
-                "High": "✓ Confirmed",
-                "Medium": "Review Recommended",
-                "Low": "Requires Clinician Verification"
-            }[confidence] || "Requires Clinician Verification";
+                // PLAN
+                const planLines = ["PLAN:"];
+                if (pl.between_session_tasks && pl.between_session_tasks.trim()) {
+                    planLines.push(`- BETWEEN-SESSION TASKS: ${clean(pl.between_session_tasks)}`);
+                }
+                const skills = (pl.skills_to_practise && pl.skills_to_practise.length > 0) ? pl.skills_to_practise.join(', ') : '';
+                if (skills.trim()) {
+                    planLines.push(`- SKILLS TO PRACTISE: ${clean(skills)}`);
+                }
+                let cleanedNextFocus = clean(pl.next_session_focus);
+                if (!cleanedNextFocus || cleanedNextFocus === "None documented") {
+                    cleanedNextFocus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.";
+                }
+                planLines.push(`- NEXT SESSION FOCUS: ${cleanedNextFocus}`);
+                if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
+                    planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
+                }
+                if (pl.safety_plan && pl.safety_plan.trim() && !["none documented", "none"].includes(pl.safety_plan.trim().toLowerCase().replace(/\.$/, ''))) {
+                    planLines.push(`- SAFETY PLAN: ${clean(pl.safety_plan)}`);
+                }
+                
+                const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
+                if (nextAppStr && !nextAppStr.includes("not scheduled")) {
+                    planLines.push(`- NEXT APPOINTMENT: ${clean(pl.next_appointment)}`);
+                }
+                lines.push(planLines.join('\n'));
 
-            icdLines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
-            if (a.icd11_confidence_reason && a.icd11_confidence_reason !== "None documented" && a.icd11_confidence_reason !== "") {
-                icdLines.push(`ICD-11 CONFIDENCE REASON: ${clean(a.icd11_confidence_reason)}`);
+                // ICD
+                const icdLines = [];
+                const confidence = a.icd11_confidence || "Low";
+                const confidenceBadge = {
+                    "High": "✓ Confirmed",
+                    "Medium": "Review Recommended",
+                    "Low": "Requires Clinician Verification"
+                }[confidence] || "Requires Clinician Verification";
+
+                icdLines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
+                if (a.icd11_confidence_reason && a.icd11_confidence_reason !== "None documented" && a.icd11_confidence_reason !== "") {
+                    icdLines.push(`ICD-11 CONFIDENCE REASON: ${clean(a.icd11_confidence_reason)}`);
+                }
+                if (a.icd11_differential && a.icd11_differential.length > 0) {
+                    const diffCodes = a.icd11_differential.slice(0, 3).map(code => `\n  * ${code}`).join('');
+                    icdLines.push(`ICD-11 DIFFERENTIALS TO RULE OUT:${diffCodes}`);
+                }
+                icdLines.push(`SESSION CATEGORY: ${note.session_metadata.session_category.toUpperCase()}`);
+
+                lines.push(icdLines.join('\n'));
+
+                return lines.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
+
+            } else {
+                // ──────────────── PROGRESS LAYOUT ────────────────
+                const lines = [];
+
+                // DATA
+                const dataLines = ["DATA:"];
+                if (p.chief_concern && p.chief_concern.trim()) {
+                    dataLines.push(`- CHIEF CONCERN: ${clean(p.chief_concern)}`);
+                }
+                
+                const mseLines = [];
+                if (p.mood && p.mood.trim() && p.mood.trim() !== "Client's mood not explicitly reported in this session." && p.mood.trim() !== "Client's mood not reported in this session.") {
+                    mseLines.push(`  * Mood (Subjective): ${clean(p.mood)}`);
+                }
+                if (p.affect && p.affect.trim() && p.affect.trim() !== "Affect not documented in this session." && p.affect.trim() !== "Affect not assessed in this session.") {
+                    mseLines.push(`  * Affect (Objective): ${clean(p.affect)}`);
+                }
+                if (p.behaviour_and_speech && p.behaviour_and_speech.trim() && p.behaviour_and_speech.trim() !== "Behavioural observations and speech characteristics not documented in this session." && p.behaviour_and_speech.trim() !== "Behaviour and speech characteristics not reported in this session.") {
+                    mseLines.push(`  * Behaviour & Speech: ${clean(p.behaviour_and_speech)}`);
+                }
+                const thoughtVal = p.thought_content ? p.thought_content.trim() : "";
+                if (thoughtVal && thoughtVal !== "No specific thought content reported in this session.") {
+                    mseLines.push(`  * Thought Content: ${clean(thoughtVal)}`);
+                }
+                const insightVal = p.insight_and_judgement ? p.insight_and_judgement.trim() : "";
+                if (insightVal && insightVal !== "Consent discussion not documented in this session." && insightVal !== "Insight and judgement not assessed in this session.") {
+                    mseLines.push(`  * Insight & Judgement: ${clean(insightVal)}`);
+                }
+
+                if (mseLines.length > 0) {
+                    dataLines.push("- MENTAL STATUS OBSERVATIONS:");
+                    dataLines.push(...mseLines);
+                }
+
+                const themes = (p.significant_themes && p.significant_themes.length > 0) ? p.significant_themes.join('; ') : '';
+                if (themes.trim()) {
+                    dataLines.push(`- SIGNIFICANT THEMES: ${themes.trim()}`);
+                }
+
+                const interventionsLines = [];
+                if (il.primary_modality && il.primary_modality.trim()) {
+                    interventionsLines.push(`  * Modality: ${clean(il.primary_modality)}`);
+                }
+                const techniques = (il.specific_techniques && il.specific_techniques.length > 0) ? il.specific_techniques.join(', ') : '';
+                if (techniques.trim()) {
+                    interventionsLines.push(`  * Techniques: ${clean(techniques)}`);
+                }
+                if (il.session_structure && il.session_structure.trim()) {
+                    interventionsLines.push(`  * Structure: ${clean(il.session_structure)}`);
+                }
+                if (il.client_engagement_level && il.client_engagement_level.trim()) {
+                    interventionsLines.push(`  * Engagement: ${clean(il.client_engagement_level)}`);
+                }
+
+                if (interventionsLines.length > 0) {
+                    dataLines.push("- INTERVENTIONS & SESSION FLOW:");
+                    dataLines.push(...interventionsLines);
+                }
+
+                lines.push(dataLines.join('\n'));
+
+                // ASSESSMENT
+                const assessmentLines = ["ASSESSMENT:"];
+                if (a.clinical_formulation && a.clinical_formulation.trim()) {
+                    assessmentLines.push(`- CLINICAL FORMULATION UPDATES: ${clean(a.clinical_formulation)}`);
+                }
+                if (!isAssessmentPlaceholder(a.progress_toward_goals)) {
+                    assessmentLines.push(`- PROGRESS TOWARD GOALS: ${clean(a.progress_toward_goals)}`);
+                }
+                if (!isAssessmentPlaceholder(a.response_to_intervention)) {
+                    assessmentLines.push(`- RESPONSE TO INTERVENTION: ${clean(a.response_to_intervention)}`);
+                }
+                if (a.working_diagnosis && a.working_diagnosis.trim()) {
+                    assessmentLines.push(`- WORKING DIAGNOSIS: ${clean(a.working_diagnosis)}`);
+                }
+                lines.push(assessmentLines.join('\n'));
+
+                // PLAN
+                const planLines = ["PLAN:"];
+                if (pl.between_session_tasks && pl.between_session_tasks.trim()) {
+                    planLines.push(`- BETWEEN-SESSION TASKS: ${clean(pl.between_session_tasks)}`);
+                }
+                const skills = (pl.skills_to_practise && pl.skills_to_practise.length > 0) ? pl.skills_to_practise.join(', ') : '';
+                if (skills.trim()) {
+                    planLines.push(`- SKILLS TO PRACTISE: ${clean(skills)}`);
+                }
+                let cleanedNextFocus = clean(pl.next_session_focus);
+                if (!cleanedNextFocus || cleanedNextFocus === "None documented") {
+                    cleanedNextFocus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.";
+                }
+                planLines.push(`- NEXT SESSION FOCUS: ${cleanedNextFocus}`);
+                if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
+                    planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
+                }
+                if (pl.safety_plan && pl.safety_plan.trim() && !["none documented", "none"].includes(pl.safety_plan.trim().toLowerCase().replace(/\.$/, ''))) {
+                    planLines.push(`- SAFETY PLAN: ${clean(pl.safety_plan)}`);
+                }
+                
+                const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
+                if (nextAppStr && !nextAppStr.includes("not scheduled")) {
+                    planLines.push(`- NEXT APPOINTMENT: ${clean(pl.next_appointment)}`);
+                }
+                lines.push(planLines.join('\n'));
+
+                // RISK
+                const riskLines = ["RISK ASSESSMENT:"];
+                riskLines.push(`- RISK LEVEL: ${clean(r.risk_level)}`);
+                if (r.suicidal_ideation_status && r.suicidal_ideation_status !== "None documented" && r.suicidal_ideation_status !== "Not reported in session summary" && r.suicidal_ideation_status !== "Absent") {
+                    riskLines.push(`- SUICIDAL IDEATION STATUS: ${clean(r.suicidal_ideation_status)}`);
+                }
+                if (r.self_harm_status && r.self_harm_status !== "None documented" && r.self_harm_status !== "Not reported in session summary" && r.self_harm_status !== "Absent") {
+                    riskLines.push(`- SELF-HARM STATUS: ${clean(r.self_harm_status)}`);
+                }
+                if (r.harm_to_others_status && r.harm_to_others_status !== "None documented" && r.harm_to_others_status !== "Not reported in session summary" && r.harm_to_others_status !== "Absent") {
+                    riskLines.push(`- HARM TO OTHERS STATUS: ${clean(r.harm_to_others_status)}`);
+                }
+                const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
+                if (protective && protective !== "None documented" && protective !== "None") {
+                    riskLines.push(`- PROTECTIVE FACTORS: ${clean(protective)}`);
+                }
+                const actions = [];
+                if (r.safety_plan_discussed) actions.push("Safety plan discussed");
+                if (r.crisis_resources_provided) actions.push("Crisis resources provided");
+                if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
+                if (actions.length > 0) {
+                    riskLines.push(`- CRISIS PROTOCOLS: ${actions.join('; ')}.`);
+                }
+                lines.push(riskLines.join('\n'));
+
+                // ICD
+                const icdLines = [];
+                const confidence = a.icd11_confidence || "Low";
+                const confidenceBadge = {
+                    "High": "✓ Confirmed",
+                    "Medium": "Review Recommended",
+                    "Low": "Requires Clinician Verification"
+                }[confidence] || "Requires Clinician Verification";
+
+                icdLines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
+                if (a.icd11_confidence_reason && a.icd11_confidence_reason !== "None documented" && a.icd11_confidence_reason !== "") {
+                    icdLines.push(`ICD-11 CONFIDENCE REASON: ${clean(a.icd11_confidence_reason)}`);
+                }
+                if (a.icd11_differential && a.icd11_differential.length > 0) {
+                    const diffCodes = a.icd11_differential.slice(0, 3).map(code => `\n  * ${code}`).join('');
+                    icdLines.push(`ICD-11 DIFFERENTIALS TO RULE OUT:${diffCodes}`);
+                }
+                icdLines.push(`SESSION CATEGORY: ${note.session_metadata.session_category.toUpperCase()}`);
+
+                lines.push(icdLines.join('\n'));
+
+                return lines.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
             }
-            if (a.icd11_differential && a.icd11_differential.length > 0) {
-                const diffCodes = a.icd11_differential.slice(0, 3).map(code => `\n  * ${code}`).join('');
-                icdLines.push(`ICD-11 DIFFERENTIALS TO RULE OUT:${diffCodes}`);
-            }
-            icdLines.push(`SESSION CATEGORY: ${note.session_metadata.session_category}`);
-
-            lines.push(icdLines.join('\n'));
-
-            return lines.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
         }
 
         // Render Clinical Document inside the container
@@ -2021,6 +2151,8 @@
                 return val;
             };
 
+            const isIntake = (note.session_metadata.session_category || "").toLowerCase().includes("intake");
+
             if (isEditing) {
                 // Render Edit Form
                 container.innerHTML = `
@@ -2029,7 +2161,7 @@
                             <div class="doc-title-row">
                                 <div>
                                     <div class="doc-org">THERAPYNOTES AI</div>
-                                    <div class="doc-title">Edit Clinical Progress Note</div>
+                                    <div class="doc-title">Edit Clinical ${isIntake ? 'Intake' : 'Progress'} Note</div>
                                 </div>
                             </div>
                         </div>
@@ -2052,12 +2184,49 @@
                             </div>
                         </div>
 
+                        <!-- PAST HISTORY (Intake Only) -->
+                        ${isIntake && note.past_history ? `
+                        <div class="doc-section">
+                            <div class="doc-section-title">PAST HISTORY</div>
+                            <div class="edit-form-field">
+                                <label>Psychiatric History</label>
+                                <textarea id="edit_psychiatric_history" class="section-textarea">${escapeHtml(note.past_history.psychiatric_history)}</textarea>
+                            </div>
+                            <div class="edit-form-field">
+                                <label>Medical History</label>
+                                <textarea id="edit_medical_history" class="section-textarea">${escapeHtml(note.past_history.medical_history)}</textarea>
+                            </div>
+                            <div class="edit-form-field">
+                                <label>Family History</label>
+                                <textarea id="edit_family_history" class="section-textarea">${escapeHtml(note.past_history.family_history)}</textarea>
+                            </div>
+                            <div class="edit-form-field">
+                                <label>Social & Developmental History</label>
+                                <textarea id="edit_social_developmental_history" class="section-textarea">${escapeHtml(note.past_history.social_developmental_history)}</textarea>
+                            </div>
+                            <div class="edit-form-field">
+                                <label>Substance Use History</label>
+                                <textarea id="edit_substance_use_history" class="section-textarea">${escapeHtml(note.past_history.substance_use_history)}</textarea>
+                            </div>
+                        </div>
+                        ` : ''}
+
                         <!-- CLIENT PRESENTATION -->
                         <div class="doc-section">
-                            <div class="doc-section-title">CLIENT PRESENTATION</div>
+                            <div class="doc-section-title">CLIENT PRESENTATION &amp; MSE</div>
                             <div class="edit-form-field">
                                 <label>Chief Concern</label>
                                 <textarea id="edit_chief_concern" class="section-textarea">${escapeHtml(note.client_presentation.chief_concern)}</textarea>
+                            </div>
+                            <div class="edit-grid">
+                                <div class="edit-form-field">
+                                    <label>Appearance &amp; Grooming</label>
+                                    <textarea id="edit_appearance" class="section-textarea" style="height: 60px;">${escapeHtml(note.client_presentation.appearance || 'Not assessed')}</textarea>
+                                </div>
+                                <div class="edit-form-field">
+                                    <label>Behaviour &amp; Speech</label>
+                                    <textarea id="edit_behaviour_and_speech" class="section-textarea" style="height: 60px;">${escapeHtml(note.client_presentation.behaviour_and_speech)}</textarea>
+                                </div>
                             </div>
                             <div class="edit-grid">
                                 <div class="edit-form-field">
@@ -2069,16 +2238,28 @@
                                     <input type="text" id="edit_affect" class="section-input" value="${escapeHtml(note.client_presentation.affect)}">
                                 </div>
                             </div>
-                            <div class="edit-form-field">
-                                <label>Behaviour & Speech</label>
-                                <textarea id="edit_behaviour_and_speech" class="section-textarea">${escapeHtml(note.client_presentation.behaviour_and_speech)}</textarea>
+                            <div class="edit-grid">
+                                <div class="edit-form-field">
+                                    <label>Thought Process</label>
+                                    <textarea id="edit_thought_process" class="section-textarea" style="height: 60px;">${escapeHtml(note.client_presentation.thought_process || 'Not assessed')}</textarea>
+                                </div>
+                                <div class="edit-form-field">
+                                    <label>Thought Content</label>
+                                    <textarea id="edit_thought_content" class="section-textarea" style="height: 60px;">${escapeHtml(note.client_presentation.thought_content)}</textarea>
+                                </div>
+                            </div>
+                            <div class="edit-grid">
+                                <div class="edit-form-field">
+                                    <label>Perceptions</label>
+                                    <textarea id="edit_perceptions" class="section-textarea" style="height: 60px;">${escapeHtml(note.client_presentation.perceptions || 'Not assessed')}</textarea>
+                                </div>
+                                <div class="edit-form-field">
+                                    <label>Cognition &amp; Orientation</label>
+                                    <textarea id="edit_cognition_orientation" class="section-textarea" style="height: 60px;">${escapeHtml(note.client_presentation.cognition_orientation || 'Not assessed')}</textarea>
+                                </div>
                             </div>
                             <div class="edit-form-field">
-                                <label>Thought Content</label>
-                                <textarea id="edit_thought_content" class="section-textarea">${escapeHtml(note.client_presentation.thought_content)}</textarea>
-                            </div>
-                            <div class="edit-form-field">
-                                <label>Insight & Judgement</label>
+                                <label>Insight &amp; Judgement</label>
                                 <textarea id="edit_insight_and_judgement" class="section-textarea">${escapeHtml(note.client_presentation.insight_and_judgement)}</textarea>
                             </div>
                             <div class="edit-form-field">
@@ -2202,17 +2383,50 @@
                                     <input type="text" id="edit_protective_factors" class="section-input" value="${escapeHtml(note.risk_assessment.protective_factors.join(', '))}">
                                 </div>
                             </div>
-                            <div class="edit-form-field">
-                                <label>Suicidal Ideation</label>
-                                <textarea id="edit_suicidal_ideation" class="section-textarea">${escapeHtml(note.risk_assessment.suicidal_ideation)}</textarea>
+                            <div class="edit-grid">
+                                <div class="edit-form-field">
+                                    <label>Suicidal Ideation Status</label>
+                                    <select id="edit_suicidal_ideation_status" class="section-input">
+                                        <option value="Absent" ${note.risk_assessment.suicidal_ideation_status === 'Absent' ? 'selected' : ''}>Absent</option>
+                                        <option value="Ideation Phase (Passive/Thinking)" ${note.risk_assessment.suicidal_ideation_status === 'Ideation Phase (Passive/Thinking)' ? 'selected' : ''}>Ideation Phase (Passive/Thinking)</option>
+                                        <option value="Planning Phase" ${note.risk_assessment.suicidal_ideation_status === 'Planning Phase' ? 'selected' : ''}>Planning Phase</option>
+                                        <option value="Active Intent" ${note.risk_assessment.suicidal_ideation_status === 'Active Intent' ? 'selected' : ''}>Active Intent</option>
+                                    </select>
+                                </div>
+                                <div class="edit-form-field">
+                                    <label>Self-Harm Status</label>
+                                    <select id="edit_self_harm_status" class="section-input">
+                                        <option value="Absent" ${note.risk_assessment.self_harm_status === 'Absent' ? 'selected' : ''}>Absent</option>
+                                        <option value="Active" ${note.risk_assessment.self_harm_status === 'Active' ? 'selected' : ''}>Active</option>
+                                        <option value="Past History Only" ${note.risk_assessment.self_harm_status === 'Past History Only' ? 'selected' : ''}>Past History Only</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="edit-grid">
+                                <div class="edit-form-field">
+                                    <label>Harm to Others Status</label>
+                                    <select id="edit_harm_to_others_status" class="section-input">
+                                        <option value="Absent" ${note.risk_assessment.harm_to_others_status === 'Absent' ? 'selected' : ''}>Absent</option>
+                                        <option value="Ideation Only" ${note.risk_assessment.harm_to_others_status === 'Ideation Only' ? 'selected' : ''}>Ideation Only</option>
+                                        <option value="Active Intent" ${note.risk_assessment.harm_to_others_status === 'Active Intent' ? 'selected' : ''}>Active Intent</option>
+                                    </select>
+                                </div>
+                                <div class="edit-form-field">
+                                    <label>Lethality Assessment</label>
+                                    <select id="edit_lethality_assessment" class="section-input">
+                                        <option value="Low Lethality" ${note.risk_assessment.lethality_assessment === 'Low Lethality' ? 'selected' : ''}>Low Lethality</option>
+                                        <option value="Moderate Lethality" ${note.risk_assessment.lethality_assessment === 'Moderate Lethality' ? 'selected' : ''}>Moderate Lethality</option>
+                                        <option value="High/Lethal Risk" ${note.risk_assessment.lethality_assessment === 'High/Lethal Risk' ? 'selected' : ''}>High/Lethal Risk</option>
+                                    </select>
+                                </div>
                             </div>
                             <div class="edit-form-field">
-                                <label>Self-Harm</label>
-                                <textarea id="edit_self_harm" class="section-textarea">${escapeHtml(note.risk_assessment.self_harm)}</textarea>
+                                <label>Clinical Risk Reasoning</label>
+                                <textarea id="edit_clinical_reasoning" class="section-textarea" style="height: 80px;">${escapeHtml(note.risk_assessment.clinical_reasoning || 'Risk assessment reasoning not specified.')}</textarea>
                             </div>
                             <div class="edit-form-field">
-                                <label>Harm to Others</label>
-                                <textarea id="edit_harm_to_others" class="section-textarea">${escapeHtml(note.risk_assessment.harm_to_others)}</textarea>
+                                <label>Safety Plan Details</label>
+                                <textarea id="edit_safety_plan_details" class="section-textarea" style="height: 80px;">${escapeHtml(note.risk_assessment.safety_plan_details || 'Not required based on risk assessment')}</textarea>
                             </div>
                             
                             <div class="edit-grid" style="margin-top: 1rem;">
@@ -2239,6 +2453,7 @@
                 const il = note.intervention_log;
                 const pl = note.plan;
                 const ra = note.risk_assessment;
+                const hist = note.past_history;
 
                 let riskBadgeClass = ra.risk_level === 'High' ? 'High' : (ra.risk_level === 'Medium' ? 'Medium' : 'Low');
                 let riskBadge = `<span class="badge badge-${riskBadgeClass}">${escapeHtml(ra.risk_level)} Risk</span>`;
@@ -2261,7 +2476,7 @@
                             <div class="doc-title-row">
                                 <div>
                                     <div class="doc-org">THERAPYNOTES AI</div>
-                                    <div class="doc-title">Clinical Progress Note</div>
+                                    <div class="doc-title">Clinical ${isIntake ? 'Intake' : 'Progress'} Note</div>
                                     <div class="doc-meta">Generated: ${escapeHtml(state.generationTimestamp)}</div>
                                 </div>
                                 <div class="no-print" style="display: flex; gap: 0.5rem;">
@@ -2286,12 +2501,49 @@
                             </div>
                         </div>
 
+                        <!-- PAST HISTORY (Intake Only) -->
+                        ${isIntake && hist ? `
+                        <div class="doc-section">
+                            <div class="doc-section-title">PAST HISTORY</div>
+                            <div class="doc-field">
+                                <div class="doc-field-label">Psychiatric History</div>
+                                <div class="doc-field-value">${escapeHtml(hist.psychiatric_history)}</div>
+                            </div>
+                            <div class="doc-field" style="margin-top: 0.75rem;">
+                                <div class="doc-field-label">Medical History</div>
+                                <div class="doc-field-value">${escapeHtml(hist.medical_history)}</div>
+                            </div>
+                            <div class="doc-field" style="margin-top: 0.75rem;">
+                                <div class="doc-field-label">Family History</div>
+                                <div class="doc-field-value">${escapeHtml(hist.family_history)}</div>
+                            </div>
+                            <div class="doc-field" style="margin-top: 0.75rem;">
+                                <div class="doc-field-label">Social &amp; Developmental History</div>
+                                <div class="doc-field-value">${escapeHtml(hist.social_developmental_history)}</div>
+                            </div>
+                            <div class="doc-field" style="margin-top: 0.75rem;">
+                                <div class="doc-field-label">Substance Use History</div>
+                                <div class="doc-field-value">${escapeHtml(hist.substance_use_history)}</div>
+                            </div>
+                        </div>
+                        ` : ''}
+
                         <!-- CLIENT PRESENTATION -->
                         <div class="doc-section">
-                            <div class="doc-section-title">CLIENT PRESENTATION</div>
+                            <div class="doc-section-title">CLIENT PRESENTATION &amp; MSE</div>
                             <div class="doc-field">
                                 <div class="doc-field-label">Chief Concern</div>
                                 <div class="doc-field-value">${escapeHtml(cp.chief_concern)}</div>
+                            </div>
+                            <div class="doc-field-grid" style="margin-top: 1rem;">
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Appearance &amp; Grooming</div>
+                                    ${renderFieldWithProvisional('client_presentation.appearance', cp.appearance, 'Appearance and grooming not assessed in this session.')}
+                                </div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Behaviour &amp; Speech</div>
+                                    <div class="doc-field-value">${escapeHtml(cp.behaviour_and_speech)}</div>
+                                </div>
                             </div>
                             <div class="doc-field-grid" style="margin-top: 1rem;">
                                 <div class="doc-field">
@@ -2303,16 +2555,28 @@
                                     ${renderFieldWithProvisional('client_presentation.affect', cp.affect, 'Affect was observed to be not assessed in this session.')}
                                 </div>
                             </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Behaviour & Speech</div>
-                                <div class="doc-field-value">${escapeHtml(cp.behaviour_and_speech)}</div>
+                            <div class="doc-field-grid" style="margin-top: 1rem;">
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Thought Process</div>
+                                    ${renderFieldWithProvisional('client_presentation.thought_process', cp.thought_process, 'Thought process not assessed in this session.')}
+                                </div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Thought Content</div>
+                                    <div class="doc-field-value">${escapeHtml(cp.thought_content)}</div>
+                                </div>
+                            </div>
+                            <div class="doc-field-grid" style="margin-top: 1rem;">
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Perceptions</div>
+                                    ${renderFieldWithProvisional('client_presentation.perceptions', cp.perceptions, 'Perceptual abnormalities not reported in this session.')}
+                                </div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Cognition &amp; Orientation</div>
+                                    ${renderFieldWithProvisional('client_presentation.cognition_orientation', cp.cognition_orientation, 'Cognitive orientation not assessed in this session.')}
+                                </div>
                             </div>
                             <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Thought Content</div>
-                                <div class="doc-field-value">${escapeHtml(cp.thought_content)}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Insight & Judgement</div>
+                                <div class="doc-field-label">Insight &amp; Judgement</div>
                                 ${renderFieldWithProvisional('client_presentation.insight_and_judgement', cp.insight_and_judgement, 'Insight and judgement not assessed in this session.')}
                             </div>
                             ${themesHtml ? `
@@ -2419,29 +2683,43 @@
                             </div>
                         </div>
 
-                        <!-- RISK FORMULATION -->
+                        <!-- RISK ASSESSMENT (Detailed) -->
                         <div class="doc-section">
                             <div class="doc-section-title">
-                                <span>RISK FORMULATION</span>
+                                <span>RISK ASSESSMENT DETAILS</span>
                                 <span>${riskBadge}</span>
                             </div>
                             <div class="doc-field-grid">
                                 <div class="doc-field">
-                                    <div class="doc-field-label">Suicidal Ideation</div>
-                                    <div class="doc-field-value">${escapeHtml(ra.suicidal_ideation)}</div>
+                                    <div class="doc-field-label">Suicidal Ideation Status</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.suicidal_ideation_status || 'Absent')}</div>
                                 </div>
                                 <div class="doc-field">
-                                    <div class="doc-field-label">Self-Harm</div>
-                                    <div class="doc-field-value">${escapeHtml(ra.self_harm)}</div>
+                                    <div class="doc-field-label">Self-Harm Status</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.self_harm_status || 'Absent')}</div>
                                 </div>
                                 <div class="doc-field">
-                                    <div class="doc-field-label">Harm to Others</div>
-                                    <div class="doc-field-value">${escapeHtml(ra.harm_to_others)}</div>
+                                    <div class="doc-field-label">Harm to Others Status</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.harm_to_others_status || 'Absent')}</div>
+                                </div>
+                            </div>
+                            <div class="doc-field-grid" style="margin-top: 1rem;">
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Lethality Assessment</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.lethality_assessment || 'Low Lethality')}</div>
+                                </div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Protective Factors</div>
+                                    <div class="doc-field-value">${escapeHtml(getProtectiveFactorsText(ra.protective_factors))}</div>
                                 </div>
                             </div>
                             <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Protective Factors</div>
-                                <div class="doc-field-value">${escapeHtml(getProtectiveFactorsText(ra.protective_factors))}</div>
+                                <div class="doc-field-label">Clinical Risk Reasoning</div>
+                                <div class="doc-field-value">${escapeHtml(ra.clinical_reasoning || 'Risk assessment reasoning not specified.')}</div>
+                            </div>
+                            <div class="doc-field" style="margin-top: 1rem;">
+                                <div class="doc-field-label">Safety Plan Details</div>
+                                <div class="doc-field-value">${escapeHtml(ra.safety_plan_details || 'Not required based on risk assessment')}</div>
                             </div>
                             <div class="doc-field-grid" style="margin-top: 1rem;">
                                 <div class="doc-field">
@@ -2471,11 +2749,24 @@
             note.session_metadata.session_type = document.getElementById('edit_session_type').value;
             note.session_metadata.documentation_standard = document.getElementById('edit_documentation_standard').value.trim();
 
+            const isIntake = (note.session_metadata.session_category || "").toLowerCase().includes("intake");
+            if (isIntake && note.past_history) {
+                note.past_history.psychiatric_history = document.getElementById('edit_psychiatric_history').value.trim();
+                note.past_history.medical_history = document.getElementById('edit_medical_history').value.trim();
+                note.past_history.family_history = document.getElementById('edit_family_history').value.trim();
+                note.past_history.social_developmental_history = document.getElementById('edit_social_developmental_history').value.trim();
+                note.past_history.substance_use_history = document.getElementById('edit_substance_use_history').value.trim();
+            }
+
             note.client_presentation.chief_concern = document.getElementById('edit_chief_concern').value.trim();
+            note.client_presentation.appearance = document.getElementById('edit_appearance').value.trim();
+            note.client_presentation.behaviour_and_speech = document.getElementById('edit_behaviour_and_speech').value.trim();
             note.client_presentation.mood = document.getElementById('edit_mood').value.trim();
             note.client_presentation.affect = document.getElementById('edit_affect').value.trim();
-            note.client_presentation.behaviour_and_speech = document.getElementById('edit_behaviour_and_speech').value.trim();
+            note.client_presentation.thought_process = document.getElementById('edit_thought_process').value.trim();
             note.client_presentation.thought_content = document.getElementById('edit_thought_content').value.trim();
+            note.client_presentation.perceptions = document.getElementById('edit_perceptions').value.trim();
+            note.client_presentation.cognition_orientation = document.getElementById('edit_cognition_orientation').value.trim();
             note.client_presentation.insight_and_judgement = document.getElementById('edit_insight_and_judgement').value.trim();
 
             note.client_presentation.significant_themes = document.getElementById('edit_significant_themes').value.split(',')
@@ -2521,9 +2812,17 @@
                 .map(f => f.trim())
                 .filter(f => f);
 
-            note.risk_assessment.suicidal_ideation = document.getElementById('edit_suicidal_ideation').value.trim();
-            note.risk_assessment.self_harm = document.getElementById('edit_self_harm').value.trim();
-            note.risk_assessment.harm_to_others = document.getElementById('edit_harm_to_others').value.trim();
+            note.risk_assessment.suicidal_ideation_status = document.getElementById('edit_suicidal_ideation_status').value;
+            note.risk_assessment.self_harm_status = document.getElementById('edit_self_harm_status').value;
+            note.risk_assessment.harm_to_others_status = document.getElementById('edit_harm_to_others_status').value;
+            note.risk_assessment.lethality_assessment = document.getElementById('edit_lethality_assessment').value;
+            note.risk_assessment.clinical_reasoning = document.getElementById('edit_clinical_reasoning').value.trim();
+            note.risk_assessment.safety_plan_details = document.getElementById('edit_safety_plan_details').value.trim();
+
+            // Set old risk fields to avoid undefined errors in legacy references
+            note.risk_assessment.suicidal_ideation = note.risk_assessment.suicidal_ideation_status;
+            note.risk_assessment.self_harm = note.risk_assessment.self_harm_status;
+            note.risk_assessment.harm_to_others = note.risk_assessment.harm_to_others_status;
 
             note.risk_assessment.safety_plan_discussed = document.getElementById('edit_safety_plan_discussed').checked;
             note.risk_assessment.crisis_resources_provided = document.getElementById('edit_crisis_resources_provided').checked;
@@ -2532,9 +2831,7 @@
             // Recalculate formatted note
             note.formatted_note = compileEmrNoteInJS(note);
             emrNoteText.value = note.formatted_note;
-        }
-
-        // Display Generated Note
+        }// Display Generated Note
         function displayResults(clinicalNote, corrections) {
             hideLoading();
             state.note = clinicalNote;

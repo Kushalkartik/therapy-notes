@@ -755,14 +755,76 @@ class SessionMetadataSchema(BaseModel):
     documentation_standard: str
 
 
+class PastHistorySchema(BaseModel):
+    psychiatric_history: str = "Not documented"
+    medical_history: str = "Not documented"
+    family_history: str = "Not documented"
+    social_developmental_history: str = "Not documented"
+    substance_use_history: str = "Not documented"
+
+    @classmethod
+    def create_default(cls):
+        return cls(
+            psychiatric_history="Not documented",
+            medical_history="Not documented",
+            family_history="Not documented",
+            social_developmental_history="Not documented",
+            substance_use_history="Not documented"
+        )
+
+
 class ClientPresentationSchema(BaseModel):
     chief_concern: str
+    appearance: str = "Not assessed"
+    behaviour_and_speech: str
     mood: str
     affect: str
-    behaviour_and_speech: str
+    thought_process: str = "Not assessed"
     thought_content: str
+    perceptions: str = "Not assessed"
+    cognition_orientation: str = "Not assessed"
     insight_and_judgement: str
     significant_themes: List[str]
+
+    @field_validator("appearance")
+    @classmethod
+    def validate_appearance(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = ("not documented", "not assessed", "not reported", "not observed", "none documented", "n/a")
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Appearance and grooming not assessed in this session."
+        return v_clean
+
+    @field_validator("thought_process")
+    @classmethod
+    def validate_thought_process(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = ("not documented", "not assessed", "not reported", "not observed", "none documented", "n/a")
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Thought process not assessed in this session."
+        return v_clean
+
+    @field_validator("perceptions")
+    @classmethod
+    def validate_perceptions(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = ("not documented", "not assessed", "not reported", "not observed", "none documented", "n/a", "no hallucinations", "no perceptual")
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Perceptual abnormalities not reported in this session."
+        return v_clean
+
+    @field_validator("cognition_orientation")
+    @classmethod
+    def validate_cognition_orientation(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = ("not documented", "not assessed", "not reported", "not observed", "none documented", "n/a")
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Cognitive orientation not assessed in this session."
+        return v_clean
 
     @field_validator("mood")
     @classmethod
@@ -885,11 +947,14 @@ class ClientPresentationSchema(BaseModel):
 
 
 class RiskAssessmentSchema(BaseModel):
-    suicidal_ideation: str
-    self_harm: str
-    harm_to_others: str
-    risk_level: str           # None / Low / Moderate / High
+    suicidal_ideation_status: str   # "Absent" / "Ideation Phase (Passive/Thinking)" / "Planning Phase" / "Active Intent"
+    self_harm_status: str           # "Absent" / "Active" / "Past History Only"
+    harm_to_others_status: str      # "Absent" / "Ideation Only" / "Active Intent"
+    lethality_assessment: str       # "Low Lethality" / "Moderate Lethality" / "High/Lethal Risk"
+    clinical_reasoning: str         # Psychologist's detailed reasoning
+    risk_level: str                 # Low / Moderate / High
     protective_factors: List[str]
+    safety_plan_details: str        # Details or "Not required"
     safety_plan_discussed: bool
     crisis_resources_provided: bool
     crisis_helpline_shared: bool
@@ -898,6 +963,16 @@ class RiskAssessmentSchema(BaseModel):
     @classmethod
     def validate_protective_factors(cls, v):
         return coerce_list_from_string(v)
+
+    @field_validator("clinical_reasoning")
+    @classmethod
+    def validate_clinical_reasoning(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        NOT_DOCUMENTED_PHRASES = ("not documented", "not assessed", "not reported", "not observed", "none documented", "n/a", "")
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
+            return "Risk assessment reasoning not specified."
+        return v_clean
 
 
 class ClinicalAssessmentSchema(BaseModel):
@@ -1015,13 +1090,14 @@ class PlanSchema(BaseModel):
 
 class ClinicalNoteSchema(BaseModel):
     session_metadata: SessionMetadataSchema
+    past_history: PastHistorySchema | None = None  # None for progress notes
     client_presentation: ClientPresentationSchema
     risk_assessment: RiskAssessmentSchema
     clinical_assessment: ClinicalAssessmentSchema
     intervention_log: InterventionLogSchema
     plan: PlanSchema
     scribble_context: str = ""            # Passed through from Gemini Call 1
-    formatted_note: str = ""              # Populated by compile_emr_note() — NOT written by LLM
+    formatted_note: str = ""              # Populated by compile_emr_note() - NOT written by LLM
 
     @model_validator(mode="after")
     def adjust_for_intake_session(self) -> 'ClinicalNoteSchema':
@@ -1030,13 +1106,20 @@ class ClinicalNoteSchema(BaseModel):
         if "intake" in category or "intake" in session_type or "initial" in session_type:
             self.clinical_assessment.progress_toward_goals = "Not applicable (Initial/Intake Session)"
             self.clinical_assessment.response_to_intervention = "Not applicable (Initial/Intake Session)"
+            if self.past_history is None:
+                self.past_history = PastHistorySchema.create_default()
         return self
 
 
 class ProInferentialFieldsSchema(BaseModel):
     chief_concern: str
+    appearance: str
     affect: str
     behaviour_and_speech: str
+    thought_process: str
+    thought_content: str
+    perceptions: str
+    cognition_orientation: str
     insight_and_judgement: str
     significant_themes: List[str]
     clinical_formulation: str
@@ -1051,9 +1134,6 @@ class ProInferentialFieldsSchema(BaseModel):
         return coerce_list_from_string(v)
 
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PYDANTIC RESPONSE MODELS FOR ENDPOINTS
 # ─────────────────────────────────────────────────────────────────────────────
 class BeginSessionResponse(BaseModel):
     request_id: str
@@ -1700,15 +1780,15 @@ PLAN:
 # ─────────────────────────────────────────────────────────────────────────────
 def compile_emr_note(note: ClinicalNoteSchema) -> str:
     """
-    Build the 6-heading Copy-to-EMR text block deterministically from the
-    ClinicalNoteSchema JSON fields. Guarantees 100% consistency between
-    what the therapist sees in the UI tabs and what is copied to the clipboard.
+    Build the Copy-to-EMR text block deterministically from the
+    ClinicalNoteSchema JSON fields. Supports detailed Intake Layout vs. simple Progress Layout.
     """
     p  = note.client_presentation
     a  = note.clinical_assessment
     r  = note.risk_assessment
     il = note.intervention_log
     pl = note.plan
+    hist = note.past_history
 
     # Placeholder values that must be excluded from compiled output
     ASSESSMENT_PLACEHOLDERS = {
@@ -1747,149 +1827,236 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         text = re.sub(r'\.{2,}', '.', text)
         return text
 
-    # Assemble DATA section in structured plain-text outline format
-    data_lines = ["DATA:"]
-    
-    if p.chief_concern.strip():
-        data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
-        
-    mse_lines = []
-    if p.mood.strip() and p.mood.strip() not in (
-        "Client's mood not explicitly reported in this session.",
-        "Client's mood not reported in this session."
-    ):
-        mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
-    if p.affect.strip() and p.affect.strip() not in (
-        "Affect not documented in this session.",
-        "Affect not assessed in this session."
-    ):
-        mse_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
-    if p.behaviour_and_speech.strip() and p.behaviour_and_speech.strip() not in (
-        "Behavioural observations and speech characteristics not documented in this session.",
-        "Behaviour and speech characteristics not reported in this session."
-    ):
-        mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
-    # Thought Content mapping
-    thought_val = p.thought_content.strip() if p.thought_content else ""
-    if not thought_val or thought_val == "No specific thought content reported in this session.":
-        mse_lines.append("  * Thought Content: Not formally assessed in this session.")
-    else:
-        mse_lines.append(f"  * Thought Content: {_clean(thought_val)}")
-        
-    # Insight & Judgement mapping
-    insight_val = p.insight_and_judgement.strip() if p.insight_and_judgement else ""
-    if not insight_val or insight_val in (
-        "Consent discussion not documented in this session.",
-        "Insight and judgement not assessed in this session."
-    ):
-        mse_lines.append("  * Insight & Judgement: Not formally assessed in this session.")
-    else:
-        mse_lines.append(f"  * Insight & Judgement: {_clean(insight_val)}")
-        
-    if mse_lines:
+    is_intake = "intake" in (note.session_metadata.session_category or "").lower()
+
+    if is_intake:
+        # ──────────────── INTAKE LAYOUT ────────────────
+        lines = []
+
+        # DATA Heading
+        data_lines = ["DATA:"]
+        if p.chief_concern.strip():
+            data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
+
+        # Past History
+        if hist:
+            data_lines.append("- PAST HISTORY:")
+            data_lines.append(f"  * Psychiatric History: {_clean(hist.psychiatric_history)}")
+            data_lines.append(f"  * Medical History: {_clean(hist.medical_history)}")
+            data_lines.append(f"  * Family History: {_clean(hist.family_history)}")
+            data_lines.append(f"  * Social & Developmental History: {_clean(hist.social_developmental_history)}")
+            data_lines.append(f"  * Substance Use History: {_clean(hist.substance_use_history)}")
+
+        # 9-Field Mental Status Exam
         data_lines.append("- MENTAL STATUS EXAMINATION (MSE):")
-        data_lines.extend(mse_lines)
+        data_lines.append(f"  * Appearance: {_clean(p.appearance)}")
+        data_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
+        data_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
+        data_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
+        data_lines.append(f"  * Thought Process: {_clean(p.thought_process)}")
+        data_lines.append(f"  * Thought Content: {_clean(p.thought_content)}")
+        data_lines.append(f"  * Perceptual Status: {_clean(p.perceptions)}")
+        data_lines.append(f"  * Cognition & Orientation: {_clean(p.cognition_orientation)}")
+        data_lines.append(f"  * Insight & Judgement: {_clean(p.insight_and_judgement)}")
+
+        themes = "; ".join(p.significant_themes) if p.significant_themes else ""
+        if themes.strip():
+            data_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
+
+        interventions_lines = []
+        if il.primary_modality.strip():
+            interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
+        techniques = ", ".join(il.specific_techniques) if il.specific_techniques else ""
+        if techniques.strip():
+            interventions_lines.append(f"  * Techniques: {_clean(techniques)}")
+        if il.session_structure.strip():
+            interventions_lines.append(f"  * Structure: {_clean(il.session_structure)}")
+        if il.client_engagement_level.strip():
+            interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
+
+        if interventions_lines:
+            data_lines.append("- INTERVENTIONS & SESSION FLOW:")
+            data_lines.extend(interventions_lines)
+
+        lines.append("\n".join(data_lines))
+
+        # RISK ASSESSMENT Heading
+        risk_lines = ["RISK ASSESSMENT:"]
+        risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
+        risk_lines.append(f"- SUICIDAL IDEATION STATUS: {_clean(r.suicidal_ideation_status)}")
+        risk_lines.append(f"- SELF-HARM STATUS: {_clean(r.self_harm_status)}")
+        risk_lines.append(f"- HARM TO OTHERS STATUS: {_clean(r.harm_to_others_status)}")
+        risk_lines.append(f"- LETHALITY ASSESSMENT: {_clean(r.lethality_assessment)}")
+        risk_lines.append(f"- CLINICAL REASONING: {_clean(r.clinical_reasoning)}")
         
-    themes = "; ".join(p.significant_themes) if p.significant_themes else ""
-    if themes.strip():
-        data_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
+        protective = "; ".join(r.protective_factors) if r.protective_factors else ""
+        if protective and protective not in ("None documented", "None"):
+            risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
+        if r.safety_plan_details and r.safety_plan_details.lower() not in ("none documented", "none"):
+            risk_lines.append(f"- SAFETY PLAN DETAILS: {_clean(r.safety_plan_details)}")
+
+        actions = []
+        if r.safety_plan_discussed:
+            actions.append("Safety plan discussed")
+        if r.crisis_resources_provided:
+            actions.append("Crisis resources provided")
+        if r.crisis_helpline_shared:
+            actions.append("Crisis helpline shared")
+        if actions:
+            risk_lines.append(f"- CRISIS PROTOCOLS: {'; '.join(actions)}.")
+
+        lines.append("\n".join(risk_lines))
+
+        # ASSESSMENT Heading
+        assessment_lines = ["ASSESSMENT:"]
+        if a.clinical_formulation.strip():
+            assessment_lines.append(f"- CLINICAL FORMULATION: {_clean(a.clinical_formulation)}")
+        if a.working_diagnosis.strip():
+            assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
+        lines.append("\n".join(assessment_lines))
+
+        # PLAN Heading
+        plan_lines = ["PLAN:"]
+        if pl.between_session_tasks.strip():
+            plan_lines.append(f"- BETWEEN-SESSION TASKS: {_clean(pl.between_session_tasks)}")
+        skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
+        if skills.strip():
+            plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
+        cleaned_next_focus = _clean(pl.next_session_focus)
+        if not cleaned_next_focus or cleaned_next_focus == "None documented":
+            cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
+        plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
+        if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
+            plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
+        if pl.safety_plan.strip() and pl.safety_plan.strip().lower().rstrip(".") not in ("none documented", "none"):
+            plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
         
-    interventions_lines = []
-    if il.primary_modality.strip():
-        interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
-    techniques = ", ".join(il.specific_techniques) if il.specific_techniques else ""
-    if techniques.strip():
-        interventions_lines.append(f"  * Techniques: {_clean(techniques)}")
-    if il.session_structure.strip():
-        interventions_lines.append(f"  * Structure: {_clean(il.session_structure)}")
-    if il.client_engagement_level.strip():
-        interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
+        next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
+        if "not scheduled" not in next_app_str and pl.next_appointment.strip():
+            plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
+        lines.append("\n".join(plan_lines))
+
+    else:
+        # ──────────────── PROGRESS LAYOUT (SOAP/DAP style) ────────────────
+        lines = []
+
+        # DATA Heading
+        data_lines = ["DATA:"]
+        if p.chief_concern.strip():
+            data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
+
+        # Standard progress MSE fields
+        mse_lines = []
+        if p.mood.strip() and p.mood.strip() not in (
+            "Client's mood not explicitly reported in this session.",
+            "Client's mood not reported in this session."
+        ):
+            mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
+        if p.affect.strip() and p.affect.strip() not in (
+            "Affect not documented in this session.",
+            "Affect not assessed in this session."
+        ):
+            mse_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
+        if p.behaviour_and_speech.strip() and p.behaviour_and_speech.strip() not in (
+            "Behavioural observations and speech characteristics not documented in this session.",
+            "Behaviour and speech characteristics not reported in this session."
+        ):
+            mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
         
-    if interventions_lines:
-        data_lines.append("- INTERVENTIONS & SESSION FLOW:")
-        data_lines.extend(interventions_lines)
+        thought_val = p.thought_content.strip() if p.thought_content else ""
+        if thought_val and thought_val != "No specific thought content reported in this session.":
+            mse_lines.append(f"  * Thought Content: {_clean(thought_val)}")
+            
+        insight_val = p.insight_and_judgement.strip() if p.insight_and_judgement else ""
+        if insight_val and insight_val not in (
+            "Consent discussion not documented in this session.",
+            "Insight and judgement not assessed in this session."
+        ):
+            mse_lines.append(f"  * Insight & Judgement: {_clean(insight_val)}")
 
-    data_section = "\n".join(data_lines)
-    data_section = re.sub(r'\.{2,}', '.', data_section)
+        if mse_lines:
+            data_lines.append("- MENTAL STATUS OBSERVATIONS:")
+            data_lines.extend(mse_lines)
 
-    # Assemble ASSESSMENT section
-    assessment_lines = ["ASSESSMENT:"]
-    if a.clinical_formulation.strip():
-        assessment_lines.append(f"- CLINICAL FORMULATION: {_clean(a.clinical_formulation)}")
-    if not _is_assessment_placeholder(a.progress_toward_goals):
-        assessment_lines.append(f"- PROGRESS TOWARD GOALS: {_clean(a.progress_toward_goals)}")
-    if not _is_assessment_placeholder(a.response_to_intervention):
-        assessment_lines.append(f"- RESPONSE TO INTERVENTION: {_clean(a.response_to_intervention)}")
-    if a.working_diagnosis.strip():
-        assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
-    assessment_section = "\n".join(assessment_lines)
-    assessment_section = re.sub(r'\.{2,}', '.', assessment_section)
+        themes = "; ".join(p.significant_themes) if p.significant_themes else ""
+        if themes.strip():
+            data_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
 
-    # Assemble PLAN section
-    plan_lines = ["PLAN:"]
-    if pl.between_session_tasks.strip():
-        plan_lines.append(f"- BETWEEN-SESSION TASKS: {_clean(pl.between_session_tasks)}")
-    skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
-    if skills.strip():
-        plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
-    cleaned_next_focus = _clean(pl.next_session_focus)
-    if not cleaned_next_focus or cleaned_next_focus == "None documented":
-        cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
-    plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
-    if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
-        plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
-    if pl.safety_plan.strip() and pl.safety_plan.strip().lower().rstrip(".") not in ("none documented", "none"):
-        plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
+        interventions_lines = []
+        if il.primary_modality.strip():
+            interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
+        techniques = ", ".join(il.specific_techniques) if il.specific_techniques else ""
+        if techniques.strip():
+            interventions_lines.append(f"  * Techniques: {_clean(techniques)}")
+        if il.session_structure.strip():
+            interventions_lines.append(f"  * Structure: {_clean(il.session_structure)}")
+        if il.client_engagement_level.strip():
+            interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
+
+        if interventions_lines:
+            data_lines.append("- INTERVENTIONS & SESSION FLOW:")
+            data_lines.extend(interventions_lines)
+
+        lines.append("\n".join(data_lines))
+
+        # ASSESSMENT Heading
+        assessment_lines = ["ASSESSMENT:"]
+        if a.clinical_formulation.strip():
+            assessment_lines.append(f"- CLINICAL FORMULATION UPDATES: {_clean(a.clinical_formulation)}")
+        if not _is_assessment_placeholder(a.progress_toward_goals):
+            assessment_lines.append(f"- PROGRESS TOWARD GOALS: {_clean(a.progress_toward_goals)}")
+        if not _is_assessment_placeholder(a.response_to_intervention):
+            assessment_lines.append(f"- RESPONSE TO INTERVENTION: {_clean(a.response_to_intervention)}")
+        if a.working_diagnosis.strip():
+            assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
+        lines.append("\n".join(assessment_lines))
+
+        # PLAN Heading
+        plan_lines = ["PLAN:"]
+        if pl.between_session_tasks.strip():
+            plan_lines.append(f"- BETWEEN-SESSION TASKS: {_clean(pl.between_session_tasks)}")
+        skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
+        if skills.strip():
+            plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
+        cleaned_next_focus = _clean(pl.next_session_focus)
+        if not cleaned_next_focus or cleaned_next_focus == "None documented":
+            cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
+        plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
+        if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
+            plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
+        if pl.safety_plan.strip() and pl.safety_plan.strip().lower().rstrip(".") not in ("none documented", "none"):
+            plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
         
-    next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
-    is_placeholder_app = next_app_str in (
-        "none documented", "not reported in session summary", "",
-        "not scheduled", "not scheduled — therapist to confirm with client",
-        "not scheduled - therapist to confirm with client",
-        "not scheduled — therapist to confirm with the client",
-        "not scheduled - therapist to confirm with the client",
-    ) or "not scheduled" in next_app_str
-    
-    if not is_placeholder_app and pl.next_appointment.strip():
-        plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
-    plan_section = "\n".join(plan_lines)
-    plan_section = re.sub(r'\.{2,}', '.', plan_section)
+        next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
+        if "not scheduled" not in next_app_str and pl.next_appointment.strip():
+            plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
+        lines.append("\n".join(plan_lines))
 
-    # RISK LEVEL section
-    risk_lines = ["RISK ASSESSMENT:"]
-    risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
-    if r.suicidal_ideation and r.suicidal_ideation not in ("None documented", "Not reported in session summary"):
-        risk_lines.append(f"- SUICIDAL IDEATION: {_clean(r.suicidal_ideation)}")
-    if r.self_harm and r.self_harm not in ("None documented", "Not reported in session summary"):
-        risk_lines.append(f"- SELF-HARM: {_clean(r.self_harm)}")
-    if r.harm_to_others and r.harm_to_others not in ("None documented", "Not reported in session summary"):
-        risk_lines.append(f"- HARM TO OTHERS: {_clean(r.harm_to_others)}")
-    protective = "; ".join(r.protective_factors) if r.protective_factors else ""
-    if protective and protective not in ("None documented", "None"):
-        risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
-    
-    actions = []
-    if r.safety_plan_discussed:
-        actions.append("Safety plan discussed")
-    if r.crisis_resources_provided:
-        actions.append("Crisis resources provided")
-    if r.crisis_helpline_shared:
-        actions.append("Crisis helpline shared")
-    if actions:
-        risk_lines.append(f"- CRISIS PROTOCOLS: {'; '.join(actions)}.")
-    risk_section = "\n".join(risk_lines)
-    risk_section = re.sub(r'\.{2,}', '.', risk_section)
+        # RISK ASSESSMENT Heading
+        risk_lines = ["RISK ASSESSMENT:"]
+        risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
+        if r.suicidal_ideation_status and r.suicidal_ideation_status not in ("None documented", "Not reported in session summary", "Absent"):
+            risk_lines.append(f"- SUICIDAL IDEATION STATUS: {_clean(r.suicidal_ideation_status)}")
+        if r.self_harm_status and r.self_harm_status not in ("None documented", "Not reported in session summary", "Absent"):
+            risk_lines.append(f"- SELF-HARM STATUS: {_clean(r.self_harm_status)}")
+        if r.harm_to_others_status and r.harm_to_others_status not in ("None documented", "Not reported in session summary", "Absent"):
+            risk_lines.append(f"- HARM TO OTHERS STATUS: {_clean(r.harm_to_others_status)}")
+        
+        protective = "; ".join(r.protective_factors) if r.protective_factors else ""
+        if protective and protective not in ("None documented", "None"):
+            risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
 
-    # Build final blocks
-    lines = []
-    if len(data_lines) > 1:
-        lines.append(data_section)
-    if len(assessment_lines) > 1:
-        lines.append(assessment_section)
-    if len(plan_lines) > 1:
-        lines.append(plan_section)
-    if len(risk_lines) > 1:
-        lines.append(risk_section)
+        actions = []
+        if r.safety_plan_discussed:
+            actions.append("Safety plan discussed")
+        if r.crisis_resources_provided:
+            actions.append("Crisis resources provided")
+        if r.crisis_helpline_shared:
+            actions.append("Crisis helpline shared")
+        if actions:
+            risk_lines.append(f"- CRISIS PROTOCOLS: {'; '.join(actions)}.")
+
+        lines.append("\n".join(risk_lines))
 
     # ICD block
     icd_lines = []
@@ -1906,7 +2073,7 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
     if getattr(a, 'icd11_differential', None):
         diff_codes = "\n  * ".join(a.icd11_differential[:3])
         icd_lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT:\n  * {diff_codes}")
-    icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category}")
+    icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
     
     lines.append("\n".join(icd_lines))
 
@@ -2613,6 +2780,35 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
             if not should_remove:
                 cleaned_themes.append(theme)
         note.client_presentation.significant_themes = cleaned_themes
+
+    if note.past_history:
+        # Check psychiatric history
+        if note.past_history.psychiatric_history.lower() != "not documented":
+            psych_reqs = ["past therapy", "previous therapy", "psychiatric history", "prior treatment", "medication", "hospital", "psychiatrist", "counseling", "counselor", "therapist", "treatment"]
+            if not any(req in raw_inputs for req in psych_reqs):
+                logger.warning("Detected hallucinated psychiatric_history. Resetting to default.")
+                note.past_history.psychiatric_history = "Not documented"
+                
+        # Check medical history
+        if note.past_history.medical_history.lower() != "not documented":
+            med_reqs = ["medical history", "hospital", "illness", "surgery", "disease", "medication", "doctor", "physical", "health", "somatic", "chronic"]
+            if not any(req in raw_inputs for req in med_reqs):
+                logger.warning("Detected hallucinated medical_history. Resetting to default.")
+                note.past_history.medical_history = "Not documented"
+
+        # Check family history
+        if note.past_history.family_history.lower() != "not documented":
+            fam_reqs = ["family", "parent", "mother", "father", "brother", "sister", "sibling", "uncle", "aunt", "genetic", "inherit", "home", "relative"]
+            if not any(req in raw_inputs for req in fam_reqs):
+                logger.warning("Detected hallucinated family_history. Resetting to default.")
+                note.past_history.family_history = "Not documented"
+
+        # Check substance use history
+        if note.past_history.substance_use_history.lower() != "not documented":
+            sub_reqs = ["substance", "alcohol", "drug", "smoke", "drink", "beer", "wine", "marijuana", "weed", "nicotine", "cigarette", "tobacco", "use", "abuse", "addiction"]
+            if not any(req in raw_inputs for req in sub_reqs):
+                logger.warning("Detected hallucinated substance_use_history. Resetting to default.")
+                note.past_history.substance_use_history = "Not documented"
         
     return note
 
@@ -2747,13 +2943,23 @@ def _build_xml_system_instruction(session_category: str) -> str:
   </rule>
 
   <rule id="R2" name="MSE_FIELD_SEPARATION">
-    Each MSE field captures a DISTINCT, non-overlapping category. Source ONLY from what the therapist
+    Each MSE field captures a DISTINCT, non-overlapping category of the 9-field Mental Status Exam. Source ONLY from what the therapist
     explicitly described in the dictation or follow-up answers.
+    <mse_field name="appearance">
+      OBJECTIVE PHYSICAL observations.
+      Include ONLY: grooming, dress, hygiene, physical markers, height/weight observations, posture, facial expression.
+      Absent: write exactly "Appearance and grooming not assessed in this session."
+    </mse_field>
+    <mse_field name="behaviour_and_speech">
+      OBSERVABLE MOTOR and VOCAL patterns.
+      Include ONLY: eye contact, psychomotor activity, gestures, motor coordination, speech rate, volume, fluency, coherence.
+      Absent: write exactly "Behaviour and speech characteristics not reported in this session."
+    </mse_field>
     <mse_field name="mood">
       SUBJECTIVE. Client's own reported emotional state.
       Begin exactly with: "Client reported..."
       Write ONLY what the client said about their feelings. No inference.
-      Note: If the therapist dictates the mood (e.g. "Mood was dysphoric" or "Mood was anxious"), this counts as the client's reported mood. Do not treat it as absent. Format it as "Client reported mood was [mood]."
+      Note: If the therapist dictates the mood, format it as "Client reported mood was [mood]."
       Absent: write exactly "Client reported mood was not documented in this session."
     </mse_field>
     <mse_field name="affect">
@@ -2761,30 +2967,30 @@ def _build_xml_system_instruction(session_category: str) -> str:
       Begin exactly with: "Affect was observed to be..."
       Permitted terms ONLY: {AFFECT_PERMITTED_TERMS}.
       Absent: write exactly "Affect was observed to be not assessed in this session."
-      Must NOT repeat what the client said (mood). Must NOT infer from mood.
     </mse_field>
-    <mse_field name="behaviour_and_speech">
-      OBSERVABLE. Physical presentation and speech only.
-      Include ONLY: grooming, eye contact, posture, psychomotor activity, speech rate, volume, fluency, coherence.
-      Source from both the primary dictation AND the follow-up answers with equal weight. Ensure that any speech
-      characteristics explicitly reported by the therapist are fully captured here. No feelings or subjective states.
-      Do not say "speech was not described in detail."
-      Absent: write exactly "Behaviour and speech characteristics not reported in this session."
-      NEVER default to normal-finding placeholders.
-      CRITICAL: NEVER write engagement, motivation, cooperativeness, or willingness to participate here.
-      If the therapist said "he was engaged / motivated / cooperative" — that goes ONLY in
-      client_engagement_level, not here. Misplacing engagement in this field is an error.
+    <mse_field name="thought_process">
+      STREAM and STRUCTURE of thoughts (not content).
+      Include: flow, speed, structure of speech reflecting thought (e.g. goal-directed, linear, tangential, circumstantial, flight of ideas).
+      Absent: write exactly "Thought process not assessed in this session."
     </mse_field>
     <mse_field name="thought_content">
-      COGNITIVE CONTENT ONLY — the specific ideas, beliefs, and mental statements the client explicitly verbalized.
-      Include ONLY: hopelessness statements, worthlessness beliefs, guilt cognitions, ruminative thought patterns,
-      intrusive thoughts, catastrophising beliefs, self-blame cognitions — stated in the client's own words or paraphrased.
-      HARD PROHIBITION: Do NOT write feelings, emotions, or affect observations here.
-      "Feeling defeated", "feeling demotivated", "feeling overwhelmed" are AFFECT descriptors —
-      they belong in mood or affect, not here.
-      TEST BEFORE WRITING: Ask — "Is this a specific THOUGHT the client expressed, or is it a FEELING?"
-      Only thoughts belong here.
-      Absent or unclear: write exactly "No specific thought content reported in this session."
+      COGNITIVE CONTENT ONLY - specific ideas, beliefs, mental statements, obsessions, suicidal thoughts, ruminations.
+      Absent: write exactly "No specific thought content reported in this session."
+    </mse_field>
+    <mse_field name="perceptions">
+      PERCEPTUAL ABNORMALITIES.
+      Include: hallucinations, illusions, depersonalization, derealization.
+      Absent: write exactly "Perceptual abnormalities not reported in this session."
+    </mse_field>
+    <mse_field name="cognition_orientation">
+      ORIENTATION &amp; MEMORY.
+      Include: orientation to time, place, person; attention, concentration, general cognitive functioning.
+      Absent: write exactly "Cognitive orientation not assessed in this session."
+    </mse_field>
+    <mse_field name="insight_and_judgement">
+      CLINICAL UNDERSTANDING and SAFETY DECISION-MAKING.
+      Include: client's awareness of their difficulties and judgment regarding treatment or risks.
+      Absent: write exactly "Insight and judgement not assessed in this session."
     </mse_field>
   </rule>
 
@@ -2985,11 +3191,14 @@ def _build_xml_system_instruction(session_category: str) -> str:
 </background_history_rules>
 
 <risk_baseline_rules>
-  <field name="suicidal_ideation">Document exactly what the therapist said. If denied: "Client denied SI."</field>
-  <field name="self_harm">Document exactly what the therapist said. If denied: "Client denied self-harm."</field>
-  <field name="harm_to_others">Document exactly what the therapist said. If denied: "Client denied HI."</field>
-  <field name="risk_level">Low / Moderate / High — based only on what was explicitly assessed.</field>
+  <field name="suicidal_ideation_status">Must be exactly one of: "Absent" / "Ideation Phase (Passive/Thinking)" / "Planning Phase" / "Active Intent"</field>
+  <field name="self_harm_status">Must be exactly one of: "Absent" / "Active" / "Past History Only"</field>
+  <field name="harm_to_others_status">Must be exactly one of: "Absent" / "Ideation Only" / "Active Intent"</field>
+  <field name="lethality_assessment">Must be exactly one of: "Low Lethality" / "Moderate Lethality" / "High/Lethal Risk"</field>
+  <field name="clinical_reasoning">Explain the psychologist's detailed clinical justification for the assigned risk level and lethality assessment.</field>
+  <field name="risk_level">Low / Moderate / High</field>
   <field name="protective_factors">Apply R6.</field>
+  <field name="safety_plan_details">Detail the specific steps/coping mechanisms discussed, or "Not required based on risk assessment".</field>
   <field name="booleans">safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.</field>
 </risk_baseline_rules>
 
@@ -3126,11 +3335,14 @@ def _build_xml_system_instruction(session_category: str) -> str:
 </intervention_rules>
 
 <risk_assessment_rules>
-  <field name="suicidal_ideation">Apply R8.</field>
-  <field name="self_harm">Apply R8.</field>
-  <field name="harm_to_others">Apply R8.</field>
-  <field name="risk_level">Low / Moderate / High.</field>
+  <field name="suicidal_ideation_status">Must be exactly one of: "Absent" / "Ideation Phase (Passive/Thinking)" / "Planning Phase" / "Active Intent"</field>
+  <field name="self_harm_status">Must be exactly one of: "Absent" / "Active" / "Past History Only"</field>
+  <field name="harm_to_others_status">Must be exactly one of: "Absent" / "Ideation Only" / "Active Intent"</field>
+  <field name="lethality_assessment">Must be exactly one of: "Low Lethality" / "Moderate Lethality" / "High/Lethal Risk"</field>
+  <field name="clinical_reasoning">Explain the psychologist's detailed clinical justification for the assigned risk level and lethality assessment.</field>
+  <field name="risk_level">Low / Moderate / High</field>
   <field name="protective_factors">Apply R6.</field>
+  <field name="safety_plan_details">Detail the specific steps/coping mechanisms discussed, or "Not required based on risk assessment".</field>
   <field name="booleans">safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.</field>
 </risk_assessment_rules>
 
@@ -3329,6 +3541,15 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
 
 <clinical_rules>
   <rule id="R1" name="MSE_FIELD_SEPARATION">
+    <mse_field name="appearance">
+      OBJECTIVE PHYSICAL observations.
+      Absent: If clothing style, posture, or physical presentation is indirectly described, write: "[Provisional: Client presented with [casual/well-groomed/etc.] appearance, congruent with [indicators]]." If no indicators exist, write exactly "Appearance and grooming not assessed in this session."
+    </mse_field>
+    <mse_field name="behaviour_and_speech">
+      OBSERVABLE MOTOR and VOCAL patterns.
+      Include ONLY: eye contact, psychomotor activity, speech rate, volume, fluency, coherence.
+      Absent: write exactly "Behaviour and speech characteristics not reported in this session."
+    </mse_field>
     <mse_field name="affect">
       OBJECTIVE. Therapist's direct visual observation of emotional expression.
       Begin exactly with: "Affect was observed to be..."
@@ -3336,12 +3557,17 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
       Absent: If vocal or motor indicators of emotional state (e.g. shaky voice, sighing, rapid speech, fidgeting) are present, deduce the client's emotional expression and write it exactly as: "[Provisional: Affect was observed to be [anxious/constricted/etc.], congruent with [indicators]]." If no indicators exist, write exactly "Affect was observed to be not assessed in this session."
       Must NOT repeat subjective mood. Must NOT infer from mood.
     </mse_field>
-    <mse_field name="behaviour_and_speech">
-      OBSERVABLE. Physical presentation and speech only.
-      Include ONLY: grooming, eye contact, posture, psychomotor activity, speech rate, volume, fluency, coherence.
-      Absent: write exactly "Behaviour and speech characteristics not reported in this session."
-      NEVER default to normal-finding placeholders.
-      CRITICAL: NEVER write engagement, motivation, cooperativeness, or willingness here. Those belong in client_engagement_level or response_to_intervention.
+    <mse_field name="thought_process">
+      STREAM and STRUCTURE of thoughts (not content).
+      Absent: If speech patterns or responses suggest flow (e.g. coherent, sequential responses), write: "[Provisional: Thought process was linear and goal-directed, as evidenced by coherent responses]." If no indicators exist, write exactly "Thought process not assessed in this session."
+    </mse_field>
+    <mse_field name="perceptions">
+      PERCEPTUAL ABNORMALITIES.
+      Absent: write exactly "Perceptual abnormalities not reported in this session."
+    </mse_field>
+    <mse_field name="cognition_orientation">
+      ORIENTATION &amp; MEMORY.
+      Absent: If client exhibits clear awareness of orientation/alertness, write: "[Provisional: Client appeared oriented to time, place, and person, showing intact attention]." If no indicators exist, write exactly "Cognitive orientation not assessed in this session."
     </mse_field>
     <mse_field name="insight_and_judgement">
       Describe only what was explicitly observed or discussed. Consent/capacity: Include only if explicitly discussed in this session.
@@ -3753,8 +3979,13 @@ async def generate_note(
         logger.warning(f"[{req_id}] generate_note: Pro call failed. Falling back to Flash's own inferential fields.")
         pro_fields = ProInferentialFieldsSchema(
             chief_concern=flash_note.client_presentation.chief_concern,
+            appearance=flash_note.client_presentation.appearance,
             affect=flash_note.client_presentation.affect,
             behaviour_and_speech=flash_note.client_presentation.behaviour_and_speech,
+            thought_process=flash_note.client_presentation.thought_process,
+            thought_content=flash_note.client_presentation.thought_content,
+            perceptions=flash_note.client_presentation.perceptions,
+            cognition_orientation=flash_note.client_presentation.cognition_orientation,
             insight_and_judgement=flash_note.client_presentation.insight_and_judgement,
             significant_themes=flash_note.client_presentation.significant_themes,
             clinical_formulation=flash_note.clinical_assessment.clinical_formulation,
@@ -3768,12 +3999,17 @@ async def generate_note(
     logger.info(f"[{req_id}] generate_note: Merging extractive (Flash) and inferential (Pro) fields...")
     note = ClinicalNoteSchema(
         session_metadata=flash_note.session_metadata,
+        past_history=flash_note.past_history,
         client_presentation=ClientPresentationSchema(
             chief_concern=pro_fields.chief_concern,
+            appearance=pro_fields.appearance,
             mood=flash_note.client_presentation.mood,
             affect=pro_fields.affect,
             behaviour_and_speech=pro_fields.behaviour_and_speech,
+            thought_process=pro_fields.thought_process,
             thought_content=flash_note.client_presentation.thought_content,
+            perceptions=pro_fields.perceptions,
+            cognition_orientation=pro_fields.cognition_orientation,
             insight_and_judgement=pro_fields.insight_and_judgement,
             significant_themes=pro_fields.significant_themes
         ),

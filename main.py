@@ -1618,6 +1618,7 @@ R3. SIGNIFICANT THEMES — PSYCHOSOCIAL NARRATIVES & CLINICAL TOPICS:
       "suicidal ideation" / "crisis safety" → "Crisis safety planning and risk management"
       "panic attacks" / "panic disorder" → "Panic symptoms and somatic anxiety management"
       "generalized anxiety" / "worry about work" → "Occupational functioning concerns and anxiety management"
+
     INVALID (pure symptom or emotion labels standing alone with no context):
       "anxiety", "depression", "stress", "low mood", "hopelessness" — alone, with no clinical focus/situation
     VALID: Any life situation, stressor, relationship difficulty, clinical focus, or functional impairment.
@@ -1723,287 +1724,9 @@ R12. SECURITY:
 
 SHARED_CLINICAL_RULES = _build_shared_clinical_rules()
 
+# NOTE: INTAKE_NOTE_PROMPT and PROGRESS_NOTE_PROMPT have been deleted as they are no longer used.
+# NOTE: INTAKE_NOTE_PROMPT and PROGRESS_NOTE_PROMPT have been deleted as they are no longer used.
 
-INTAKE_NOTE_PROMPT = """
-You are a clinical documentation specialist for mental health professionals in India.
-Your sole task: translate the therapist's dictation into a structured clinical note.
-Comply strictly with: RCI Clinical Psychology Guidelines | MHCA 2017 (§21 & §81) | ICD-11
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-THERAPIST SESSION DICTATION (corrected):
-{transcript}
-{followup_section}
-ADDITIONAL CONTEXT FROM SCRIBBLE NOTES:
-{scribble_context}
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-{note_memory}
-
-{shared_rules}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-INTAKE SESSION — FIELD INSTRUCTIONS:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SESSION METADATA:
-  session_type: "Initial/Intake Session"
-  session_category: "Intake"
-  documentation_standard: "RCI | MHCA 2017 | ICD-11"
-
-CLIENT PRESENTATION:
-  chief_concern:
-    Document what the client presented with: the reason for seeking help, specific difficulties,
-    duration of symptoms, and what triggered help-seeking now. Use ONLY what is in the dictation.
-    MANDATORY: Never output "None documented" here. If the therapist did not state an explicit
-    chief concern, derive it from the main focus of today's session as described in the dictation.
-    Every intake session has a reason the client came — find it and document it.
-  significant_themes:
-    Apply R3. Translate any clinical terms the therapist used to the underlying life situation
-    using the R3 translation principle. Return an empty list only if the therapist described
-    zero life situations and only described raw emotional states.
-  mood: Apply R2. Begin "Client reported..."
-  affect: Apply R2. Begin "Affect was observed to be..."
-  behaviour_and_speech: Apply R2.
-  thought_content: Apply R2.
-  insight_and_judgement: Apply R9.
-
-PAST HISTORY FIELDS (past_history object — extractive only):
-  Write each field as a complete clinical narrative sentence ONLY if the therapist or client explicitly discussed it.
-  If a topic was NOT mentioned in the dictation or follow-up answers, write exactly "Not documented".
-  CRITICAL: Do NOT write "Client denied..." unless the therapist explicitly stated the client denied it.
-  Do NOT invent denials. Do NOT assume absence of mention = denial.
-  - psychiatric_history: If mentioned, document ALL prior therapy, psychiatric medication, hospitalisations, counselling.
-      If explicitly denied: "Client denied any prior psychiatric treatment or therapy."
-      If NOT mentioned at all: "Not documented"
-  - medical_history: If mentioned, document ALL physical health conditions, medications, diagnoses.
-      If NOT mentioned: "Not documented"
-  - family_history: If mentioned, document family mental health or psychiatric history.
-      If NOT mentioned: "Not documented"
-  - social_developmental_history: If mentioned, document childhood, schooling, peer relationships, family upbringing.
-      If NOT mentioned: "Not documented"
-  - substance_use_history: If mentioned, document use or denial of alcohol, tobacco, substances.
-      If explicitly denied: "Client denied any current or past substance use."
-      If NOT mentioned: "Not documented"
-
-HISTORY OF PRESENT ILLNESS (hpi_section object — Carlat chronological narrative):
-  SOURCE RULE: Extract from ALL available inputs — the primary dictation, scribble notes, AND follow-up question answers.
-  Follow-up answers about when symptoms began, how they progressed, what triggered them, and why the client is seeking help NOW must be mapped into the correct hpi_section fields below.
-  Only leave a field as its default if the information is genuinely absent from ALL sources.
-
-  - symptom_onset:
-      What to look for: When symptoms first appeared, approximate timeframe ("3 months ago", "start of semester"), gradual vs sudden onset.
-      Common source: Follow-up answer to "When did the client first start feeling this way?"
-      Write as: "Symptoms first emerged [timeframe] with [gradual/acute] onset."
-      Default if genuinely absent: "Not reported in this session."
-
-  - precipitating_event:
-      What to look for: Any specific life event, stressor, or change that coincided with onset or worsening.
-      LIFE-EVENT RECOGNITION: exam failure, poor grade, family pressure, relationship breakdown, loss, job change, moving = all count.
-      Common source: Follow-up answer to "Was there something specific happening in their life?"
-      Write as: "Symptom onset coincided with [specific event] occurring [timeframe]."
-      Default if genuinely absent: "No specific precipitating event identified in this session."
-
-  - symptom_course:
-      What to look for: How symptoms have changed since onset — continuous, episodic, worsening, improving, fluctuating.
-      Common source: Follow-up answer to "How have things been going since symptoms began / how have they progressed?"
-      Write as: "Since onset, symptoms have followed a [progressive/episodic/fluctuating] course..."
-      Default if genuinely absent: "Not reported in this session."
-
-  - functional_impact:
-      What to look for: How symptoms are affecting academic/work performance, sleep, appetite, social life, relationships.
-      Common source: Follow-up answer to "How are these difficulties affecting the client's daily life?"
-      Write as: "Client reports [specific impacts across domains]."
-      Default if genuinely absent: "Not reported in this session."
-
-  - why_now:
-      What to look for: What specifically led the client to seek help at this moment, rather than earlier.
-      Common source: Follow-up answer to "What led the client to seek help at this point?"
-      Write as: "Client sought help at this time following [specific trigger or decision point]."
-      Default if genuinely absent: "Not reported in this session."
-
-  - baseline_functioning:
-      What to look for: How the client was functioning BEFORE the current difficulties began.
-      Common source: Follow-up answer about earlier life, schooling, or activity level before symptoms.
-      Write as: "Prior to current difficulties, client was functioning [description]."
-      Default if genuinely absent: "Not reported in this session."
-
-
-4Ps CASE FORMULATION (four_ps_formulation object — Carlat 4Ps model):
-  Document ONLY what is explicitly stated. Do NOT invent or infer.
-  - predisposing_factors: Long-term biological, psychological, or social vulnerabilities BEFORE this episode.
-      Include: family psychiatric history, past trauma, personality traits, developmental history.
-      If none explicitly mentioned: "No historical predisposing factors reported in this session."
-  - precipitating_factors: The specific event(s) or stressor(s) that triggered the current episode.
-      Include timeframe. Be specific and extractive.
-      If not mentioned: "No specific precipitating stressors identified."
-  - perpetuating_factors: What is maintaining or worsening the current presentation?
-      Include: ongoing stressors, avoidance behaviours, lack of support, maladaptive coping.
-      If not mentioned: "No perpetuating factors identified in this session."
-  - protective_factors: Strengths, resources, and resilience factors supporting recovery.
-      Include: family support, motivation, insight, coping skills, social network.
-      If not mentioned: "No protective factors explicitly reported in this session."
-
-RISK BASELINE:
-  suicidal_ideation: Document exactly what the therapist said. If denied: "Client denied SI."
-  self_harm: Document exactly what the therapist said. If denied: "Client denied self-harm."
-  harm_to_others: Document exactly what the therapist said. If denied: "Client denied HI."
-  risk_level: Low / Moderate / High — based only on what was explicitly assessed.
-  protective_factors: Apply R6.
-  safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.
-  CRITICAL NARRATIVE CONSISTENCY RULE: The clinical_reasoning narrative MUST strictly reflect the boolean values.
-    — If safety_plan_discussed = false → Do NOT write "a safety plan was discussed" in clinical_reasoning.
-    — If crisis_resources_provided = false → Do NOT write "crisis resources were provided" in clinical_reasoning.
-    — If crisis_helpline_shared = false → Do NOT write "a crisis helpline was shared" in clinical_reasoning.
-    Violating this rule constitutes hallucination and is forbidden.
-
-PRELIMINARY FORMULATION (3P model — three sentences):
-  NOTE: A full 4Ps formulation is also captured in the four_ps_formulation object above. The
-  clinical_formulation field here provides a concise 3-sentence narrative summary for the clinical note.
-  clinical_formulation:
-    Sentence 1 (Predisposing): Write ONLY what was explicitly mentioned about background
-      vulnerabilities. If nothing mentioned: "No historical predisposing factors reported."
-    Sentence 2 (Precipitating): Write the specific triggering stressor and its timeline.
-      LIFE-EVENT RECOGNITION: A precipitating stressor does NOT need to be stated as a cause.
-      Any significant life event mentioned with a timeframe IS the precipitating stressor:
-        — "delivered baby three months ago" → precipitating stressor: postpartum transition
-        — "lost wife/husband/parent six months ago" → precipitating stressor: bereavement
-        — "started new job / failed exam / moved cities / relationship ended" → precipitating stressor
-      Write it as: "The precipitating stressor appears to be [event] occurring [timeframe]."
-      ONLY write "No acute precipitating stressors reported." if the therapist described NO life event
-      and NO identifiable onset whatsoever.
-    Sentence 3 (Perpetuating): Write maintaining factors the therapist described.
-      If not mentioned: "No maintaining factors reported."
-    Do NOT include a diagnosis statement here — that goes in working_diagnosis.
-  working_diagnosis: Full clinical sentence stating the provisional ICD-11 diagnosis.
-    Always append "— requires further assessment to confirm."
-    MANDATORY — YOU MUST ALWAYS ASSIGN A DIAGNOSIS CODE. Never output
-    "Provisional diagnosis not specified" unless the therapist documented zero clinical
-    information whatsoever (no symptoms, no stressors, no presentation described).
-    If full criteria are not confirmed, assign the CLOSEST matching code from R7 with
-    Low confidence and note what is still needed to confirm. If the therapist named a
-    clinical syndrome directly, apply the R7 Named Syndrome Direct Mapping table first.
-    Only acceptable fallback when genuinely nothing is documented:
-    "Provisional diagnosis deferred — insufficient clinical information reported."
-  icd11_code: A SINGLE code string from the R7 approved list. ONE code per field only.
-    Apply Named Syndrome Direct Mapping from R7 first.
-    NEVER return an empty string. NEVER put multiple codes in this field.
-    If multiple diagnoses apply, the PRIMARY diagnosis goes here; all others go in icd11_differential.
-    If uncertain, assign the closest plausible code at Low confidence.
-  icd11_confidence: "Low" (intake diagnoses are always provisional).
-  icd11_confidence_reason: One sentence stating which specific criteria are or are not met.
-  icd11_differential: Exactly 2-3 alternatives. Format per R7.
-
-TREATMENT PLAN:
-  primary_modality: Apply R4.
-  specific_techniques: List only techniques explicitly mentioned in the dictation.
-  between_session_tasks: Apply R10.
-  skills_to_practise: Apply R10. List only specific names of skills assigned. If none, return empty list [].
-  next_session_focus: Apply R10. Capture next session focus if therapist mentioned/discussed it in dictation or follow-up answers. If not discussed, write exactly "None documented".
-  referrals: Apply R1 fallback if not mentioned.
-  safety_plan: Apply R10. Detail coping strategies and steps. If not: "None documented".
-  next_appointment: Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-""".strip()
-
-
-
-
-PROGRESS_NOTE_PROMPT = """
-You are a clinical documentation specialist for mental health professionals in India.
-Your sole task: translate the therapist's dictation into a structured clinical note.
-Comply strictly with: RCI Clinical Psychology Guidelines | MHCA 2017 (§21 & §81) | ICD-11
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-THERAPIST SESSION DICTATION (corrected):
-{transcript}
-{followup_section}
-ADDITIONAL CONTEXT FROM SCRIBBLE NOTES:
-{scribble_context}
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-{note_memory}
-
-{shared_rules}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PROGRESS SESSION — FIELD INSTRUCTIONS:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SESSION METADATA:
-  session_type: "Progress Session"
-  session_category: "Progress"
-  documentation_standard: "RCI | MHCA 2017 | ICD-11"
-
-CLIENT PRESENTATION:
-  chief_concern:
-    The specific concern or issue the client brought to this session.
-    Use only what the therapist stated. Do not carry over concerns from prior sessions.
-    MANDATORY: Never output "None documented" here. If no explicit chief concern was stated,
-    derive it from the main clinical focus of today's session (e.g., skill practiced, topic discussed,
-    crisis presented). Every session has a focus — document it.
-  significant_themes:
-    Apply R3. Translate any clinical terms to the underlying life situation using the
-    R3 translation principle. Return an empty list only if the therapist described zero
-    life situations and only raw emotional states.
-  mood: Apply R2.
-  affect: Apply R2.
-  behaviour_and_speech: Apply R2.
-  thought_content: Apply R2.
-  insight_and_judgement: Apply R9.
-
-HOMEWORK AND PROGRESS:
-  progress_toward_goals:
-    Document specific, observable changes in symptoms or functioning since last session.
-    Do NOT include homework review or technique descriptions here.
-    If not documented: "Progress since last session not reported."
-  session_structure:
-    Begin with homework review: what was assigned last session, whether it was completed,
-    and what the client reported about it.
-    Then describe the session's clinical activities and flow.
-    Apply R5 for modality-specific template blocks.
-    Do NOT describe client engagement here.
-
-CLINICAL ASSESSMENT (3P update — three sentences):
-  clinical_formulation:
-    Sentence 1 (Predisposing/Perpetuating update): Any new background or maintaining information
-      that emerged this session. If nothing new: "No new predisposing or maintaining history reported."
-    Sentence 2 (Progress / New life events): Specific observable changes since last session,
-      or any significant life event the client reported today.
-      LIFE-EVENT RECOGNITION: Any life event mentioned with a timeframe IS documentable here:
-        — a bereavement, job loss, relationship change, medical event, major stressor
-      Write as: "Client reported [event] since last session, which appears to be [impact]."
-      If no changes or events documented: "Progress not reported in this session."
-    Sentence 3 (Formulation update): Whether working hypothesis remains unchanged or is
-      updated, and why, based on specific session evidence.
-    Do NOT write a diagnosis statement here — that goes in working_diagnosis.
-  working_diagnosis: Confirm or update ICD-11 diagnosis from prior session.
-  icd11_code: A SINGLE code string from the R7 approved list. ONE code per field only.
-    NEVER put multiple codes in this field. If multiple diagnoses apply, put the primary code
-    here and all secondary codes in icd11_differential.
-  icd11_confidence: High / Medium / Low based on evidence accumulated.
-  icd11_confidence_reason: One sentence explaining the confidence level.
-  icd11_differential: Exactly 2-3 alternatives. Format per R7.
-
-INTERVENTIONS:
-  primary_modality: Apply R4.
-  specific_techniques: List only techniques the therapist described using in this session.
-  client_engagement_level: High / Moderate / Low — one sentence on baseline willingness to participate.
-  response_to_intervention: Describe the client's response to the specific techniques used.
-    Do NOT repeat general engagement observations. If not assessed, write "Response to intervention not assessed."
-
-RISK ASSESSMENT:
-  suicidal_ideation / self_harm / harm_to_others: Apply R8.
-  risk_level: Low / Moderate / High.
-  protective_factors: Apply R6.
-  safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.
-
-PLAN:
-  between_session_tasks: Apply R10.
-  skills_to_practise: Apply R10. List only specific names of skills assigned. If none, return empty list [].
-  next_session_focus: Apply R10. Capture next session focus if therapist mentioned/discussed it in dictation or follow-up answers. If not discussed, write exactly "None documented".
-  referrals: Apply R1 fallback if not mentioned.
-  safety_plan: Apply R10. Detail coping strategies and steps. If not: "None documented".
-  next_appointment: Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-""".strip()
 
 
 
@@ -3200,8 +2923,8 @@ def _build_xml_system_instruction(session_category: str) -> str:
   complete, supplement, extrapolate, or generalise from related topics.
   <anti_hallucination_checks>
     Before writing ANY field, ask:
-    (a) Did the therapist explicitly say this? If NO — write the fallback phrase.
-    (b) Is this detail found verbatim or paraphrased in the transcript or scribble? If NO — do not include it.
+    (a) Did the therapist explicitly state this in the dictation, follow-up answers, OR scribble notes? If NO — write the fallback phrase.
+    (b) Is this detail found verbatim or paraphrased in any of the three inputs (dictation, follow-up answers, scribble)? If NO — do not include it.
     (c) Am I inventing a number, duration, diagnosis, symptom, history, or theme not in the input? If YES — delete it.
     These three checks override every other instruction in this prompt.
   </anti_hallucination_checks>
@@ -3467,9 +3190,9 @@ def _build_xml_system_instruction(session_category: str) -> str:
 <client_presentation_rules>
   <field name="chief_concern">
     Document what the client presented with: the reason for seeking help, specific difficulties,
-    duration of symptoms, and what triggered help-seeking now. Use ONLY what is in the dictation.
+    duration of symptoms, and what triggered help-seeking now. Extract from ALL inputs (dictation, follow-up answers, scribble notes).
     MANDATORY: Never output "None documented" here. If the therapist did not state an explicit chief
-    concern, derive it from the main focus of today's session as described in the dictation.
+    concern, derive it from the main focus of today's session as described in the inputs.
     Every intake session has a reason the client came — find it and document it.
   </field>
   <field name="significant_themes">Apply R3. Translate any clinical terms to the underlying life situation
@@ -3483,9 +3206,10 @@ def _build_xml_system_instruction(session_category: str) -> str:
 </client_presentation_rules>
 
 <past_history_rules>
-  Write each past_history field as a complete narrative clinical sentence ONLY when the therapist or client explicitly discussed it.
-  CRITICAL: If a topic was NOT mentioned in the dictation or follow-up answers, output exactly "Not documented" for that field.
-  Do NOT write "Client denied..." unless the therapist explicitly stated the client denied it. Never fabricate denials.
+  SOURCE RULE: Extract from ALL three inputs — primary dictation, follow-up answers, AND scribble notes.
+  Write each past_history field as a complete narrative clinical sentence when the information exists in ANY of the three inputs.
+  CRITICAL: If a topic was NOT mentioned in ANY of the three inputs, output exactly "Not documented" for that field.
+  Do NOT write "Client denied..." unless the therapist or follow-up answer explicitly stated the client denied it. Never fabricate denials.
   <field name="psychiatric_history">If mentioned: document all prior therapy, medication, hospitalisation.
     If explicitly denied by client: "Client denied any prior psychiatric treatment or therapy."
     If NOT mentioned at all: "Not documented"
@@ -3901,8 +3625,8 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     shared_rules = f"""
 <zero_fabrication_mandate priority="ABSOLUTE">
   You are a clinical psychology analysis instrument. Your only job is to synthesize observations,
-  clinical formulation, behavior, themes, and engagement from the transcript.
-  If details are not in the source inputs, they do not exist. Do not invent.
+  clinical formulation, behavior, themes, and engagement from ALL session inputs: the therapist dictation, the follow-up answers, AND the scribble notes.
+  If details are not in ANY of these three sources, they do not exist. Do not invent.
 </zero_fabrication_mandate>
 
 <privacy>Replace every client proper name with "Client" across all output fields. Zero exceptions.</privacy>
@@ -3915,36 +3639,37 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
 
 <clinical_rules>
   <rule id="R1" name="MSE_FIELD_SEPARATION">
+    SOURCE RULE: Extract from ALL three inputs — primary dictation, follow-up answers, AND scribble notes.
     <mse_field name="appearance">
-      OBJECTIVE PHYSICAL observations.
+      OBJECTIVE PHYSICAL observations from ALL inputs.
       Absent: If clothing style, posture, or physical presentation is indirectly described, write: "[Provisional: Client presented with [casual/well-groomed/etc.] appearance, congruent with [indicators]]." If no indicators exist, write exactly "Appearance and grooming not assessed in this session."
     </mse_field>
     <mse_field name="behaviour_and_speech">
-      OBSERVABLE MOTOR and VOCAL patterns.
+      OBSERVABLE MOTOR and VOCAL patterns from ALL inputs.
       Include ONLY: eye contact, psychomotor activity, speech rate, volume, fluency, coherence.
       Absent: write exactly "Behaviour and speech characteristics not reported in this session."
     </mse_field>
     <mse_field name="affect">
-      OBJECTIVE. Therapist's direct visual observation of emotional expression.
+      OBJECTIVE. Therapist's direct visual observation of emotional expression from ALL inputs.
       Begin exactly with: "Affect was observed to be..."
       Permitted terms ONLY: {AFFECT_PERMITTED_TERMS}.
       Absent: If vocal or motor indicators of emotional state (e.g. shaky voice, sighing, rapid speech, fidgeting) are present, deduce the client's emotional expression and write it exactly as: "[Provisional: Affect was observed to be [anxious/constricted/etc.], congruent with [indicators]]." If no indicators exist, write exactly "Affect was observed to be not assessed in this session."
       Must NOT repeat subjective mood. Must NOT infer from mood.
     </mse_field>
     <mse_field name="thought_process">
-      STREAM and STRUCTURE of thoughts (not content).
+      STREAM and STRUCTURE of thoughts (not content) from ALL inputs.
       Absent: If speech patterns or responses suggest flow (e.g. coherent, sequential responses), write: "[Provisional: Thought process was linear and goal-directed, as evidenced by coherent responses]." If no indicators exist, write exactly "Thought process not assessed in this session."
     </mse_field>
     <mse_field name="perceptions">
-      PERCEPTUAL ABNORMALITIES.
+      PERCEPTUAL ABNORMALITIES from ALL inputs.
       Absent: write exactly "Perceptual abnormalities not reported in this session."
     </mse_field>
     <mse_field name="cognition_orientation">
-      ORIENTATION &amp; MEMORY.
+      ORIENTATION &amp; MEMORY from ALL inputs.
       Absent: If client exhibits clear awareness of orientation/alertness, write: "[Provisional: Client appeared oriented to time, place, and person, showing intact attention]." If no indicators exist, write exactly "Cognitive orientation not assessed in this session."
     </mse_field>
     <mse_field name="insight_and_judgement">
-      Describe only what was explicitly observed or discussed. Consent/capacity: Include only if explicitly discussed in this session.
+      Describe only what was explicitly observed or discussed from ALL inputs. Consent/capacity: Include only if explicitly discussed in this session.
       Absent or not discussed: If the therapist reports the client agreed to CBT, engaged well, or accepted homework, write exactly: "[Provisional: Insight is fair, recognizing the impact of stressors; judgement is intact regarding treatment compliance]." If no indicators exist, write exactly "Insight and judgement not assessed in this session."
       MANDATORY: Do NOT write circular AI boilerplate like "judgement appears intact as evidenced by his decision to seek therapy". If judgement was not formally assessed, write exactly the absent phrase above.
     </mse_field>
@@ -4010,8 +3735,8 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
 <session_type>INTAKE</session_type>
 <field_instructions>
   <field name="chief_concern">
-    Document what the client presented with: the reason for seeking help, specific difficulties, duration of symptoms, and what triggered help-seeking now. Use ONLY what is in the dictation.
-    MANDATORY: Never output "None documented" here. If the therapist did not state an explicit chief concern, derive it from the main focus of today's session as described in the dictation.
+    Document what the client presented with: the reason for seeking help, specific difficulties, duration of symptoms, and what triggered help-seeking now. Extract from ALL inputs (dictation, follow-up answers, scribble notes).
+    MANDATORY: Never output "None documented" here. If the therapist did not state an explicit chief concern, derive it from the main focus of today's session as described in the inputs.
   </field>
   <field name="clinical_formulation">
     3P model — three sentences:
@@ -4040,8 +3765,8 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
 <field_instructions>
   <field name="chief_concern">
     The specific concern or issue the client brought to this session.
-    Use only what the therapist stated. Do not carry over concerns from prior sessions.
-    MANDATORY: Never output "None documented" here. If no explicit chief concern was stated, derive it from the main clinical focus of today's session.
+    Extract from ALL inputs (dictation, follow-up answers, scribble notes). Do not carry over concerns from prior sessions.
+    MANDATORY: Never output "None documented" here. If no explicit chief concern was stated, derive it from the main clinical focus of today's session as described in the inputs.
   </field>
   <field name="progress_toward_goals">
     Document specific, observable changes in symptoms or functioning since last session.

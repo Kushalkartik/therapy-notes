@@ -2062,9 +2062,7 @@
                 if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
                     planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
                 }
-                if (pl.safety_plan && pl.safety_plan.trim() && !["none documented", "none"].includes(pl.safety_plan.trim().toLowerCase().replace(/\.$/, ''))) {
-                    planLines.push(`- SAFETY PLAN: ${clean(pl.safety_plan)}`);
-                }
+
                 
                 const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
                 if (nextAppStr && !nextAppStr.includes("not scheduled")) {
@@ -2188,9 +2186,7 @@
                 if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
                     planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
                 }
-                if (pl.safety_plan && pl.safety_plan.trim() && !["none documented", "none"].includes(pl.safety_plan.trim().toLowerCase().replace(/\.$/, ''))) {
-                    planLines.push(`- SAFETY PLAN: ${clean(pl.safety_plan)}`);
-                }
+
                 
                 const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
                 if (nextAppStr && !nextAppStr.includes("not scheduled")) {
@@ -2486,10 +2482,7 @@
                                 <label>Referrals</label>
                                 <textarea id="edit_referrals" class="section-textarea">${escapeHtml(note.plan.referrals)}</textarea>
                             </div>
-                            <div class="edit-form-field" style="display: none;">
-                                <label>Safety Plan</label>
-                                <textarea id="edit_safety_plan" class="section-textarea">${escapeHtml(note.plan.safety_plan)}</textarea>
-                            </div>
+
                         </div>
 
                         <!-- RISK ASSESSMENT -->
@@ -2891,10 +2884,6 @@
                                     <div class="doc-field-label">Referrals</div>
                                     <div class="doc-field-value">${escapeHtml(getReferralsText(pl.referrals))}</div>
                                 </div>
-                                <div class="doc-field" style="margin-top: 1rem; display: none;">
-                                    <div class="doc-field-label">Safety Plan</div>
-                                    <div class="doc-field-value">${escapeHtml(pl.safety_plan)}</div>
-                                </div>
                             </div>
 
                             <!-- RISK ASSESSMENT (Detailed) -->
@@ -3137,10 +3126,6 @@
                                     <div class="doc-field-label">Referrals</div>
                                     <div class="doc-field-value">${escapeHtml(getReferralsText(pl.referrals))}</div>
                                 </div>
-                                <div class="doc-field" style="margin-top: 1rem; display: none;">
-                                    <div class="doc-field-label">Safety Plan</div>
-                                    <div class="doc-field-value">${escapeHtml(pl.safety_plan)}</div>
-                                </div>
                             </div>
 
                             <!-- RISK ASSESSMENT (Detailed) -->
@@ -3264,7 +3249,6 @@
                 .filter(s => s);
 
             note.plan.referrals = document.getElementById('edit_referrals').value.trim();
-            note.plan.safety_plan = document.getElementById('edit_safety_plan').value.trim();
 
             note.risk_assessment.risk_level = document.getElementById('edit_risk_level').value;
 

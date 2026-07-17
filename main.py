@@ -1210,7 +1210,6 @@ class PlanSchema(BaseModel):
     skills_to_practise: List[str]
     next_session_focus: str
     referrals: str
-    safety_plan: str
     next_appointment: str
     @field_validator("between_session_tasks")
     @classmethod
@@ -1732,8 +1731,6 @@ R10. TREATMENT PLAN FIELDS — NON-REDUNDANT:
       Reproduce exact durations, frequencies, or specifics as given. Do NOT invent or alter any number.
     skills_to_practise: List only the specific names of therapeutic skills/exercises assigned for home practice
       (e.g. ["Thought Record"]). Do not write full descriptive paragraphs here. If none → return empty list [].
-    safety_plan: Detail the specific coping strategies, contacts, or steps discussed. Do not repeat risk levels.
-      If none discussed → "None documented".
     next_session_focus: What to work on in the next appointment. If therapist explicitly discussed/stated it
       in the dictation or follow-up answers, capture it. If genuinely not discussed or mentioned,
       write exactly "None documented". Do not hallucinate next session plans.
@@ -2955,7 +2952,6 @@ def _repair_note_ranges(note: ClinicalNoteSchema) -> ClinicalNoteSchema:
     
     # 4. plan
     note.plan.between_session_tasks = _general_repair_collapsed_ranges(note.plan.between_session_tasks)
-    note.plan.safety_plan = _general_repair_collapsed_ranges(note.plan.safety_plan)
     note.plan.next_session_focus = _general_repair_collapsed_ranges(note.plan.next_session_focus)
     
     return note
@@ -3181,8 +3177,6 @@ def _build_xml_system_instruction(session_category: str) -> str:
     </between_session_tasks>
     <skills_to_practise>List only the specific names of therapeutic skills/exercises assigned for home practice.
       Do not write full descriptive paragraphs. If none → return empty list [].</skills_to_practise>
-    <safety_plan>Detail the specific coping strategies, contacts, or steps discussed. Do not repeat risk levels.
-      If none → "None documented."</safety_plan>
     <next_session_focus>If therapist explicitly discussed or stated it in dictation or follow-up answers,
       capture it. If genuinely not discussed, write exactly "None documented." Do not hallucinate next session plans.</next_session_focus>
     <referrals>Apply R1 fallback if not mentioned.</referrals>
@@ -3426,7 +3420,6 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="skills_to_practise">Apply R10. List only specific names of skills assigned. If none, return empty list [].</field>
   <field name="next_session_focus">Apply R10. Capture next session focus if therapist mentioned it. If not discussed, write exactly "None documented".</field>
   <field name="referrals">Apply R1 fallback if not mentioned.</field>
-  <field name="safety_plan">This field is deprecated. Write exactly "None". (All safety and crisis planning details are documented under risk_assessment.safety_plan_details).</field>
   <field name="next_appointment">Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".</field>
 </treatment_plan_rules>""".strip()
     else:
@@ -3540,7 +3533,6 @@ def _build_xml_system_instruction(session_category: str) -> str:
   </field>
   <field name="next_session_focus">Apply R10. Capture next session focus if therapist mentioned it in dictation or follow-up answers. If not discussed, write exactly "None documented".</field>
   <field name="referrals">Apply R1 fallback if not mentioned.</field>
-  <field name="safety_plan">This field is deprecated. Write exactly "None". (All safety and crisis planning details are documented under risk_assessment.safety_plan_details).</field>
   <field name="next_appointment">Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".</field>
 </treatment_plan_rules>""".strip()
 
@@ -3649,7 +3641,6 @@ def _build_validation_system_instruction(session_category: str) -> str:
       Only include tasks explicitly mentioned. If none, write "None documented."
     </between_session_tasks>
     <skills_to_practise>List the specific names of therapeutic skills, exercises, or behavioral protocols assigned/practiced (e.g., 'Sleep Hygiene Protocol', 'Structured Physical Activity Schedule', 'Cognitive Reframing'). If none, return empty list [].</skills_to_practise>
-    <safety_plan>Detail specific coping strategies. If none, write "None documented."</safety_plan>
     <next_session_focus>Capture next session focus if therapist mentioned it. If not, write exactly "None documented."</next_session_focus>
     <next_appointment>Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client."</next_appointment>
   </rule>

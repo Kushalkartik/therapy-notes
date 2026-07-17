@@ -3072,13 +3072,15 @@
                                     <div class="doc-field">
                                         <div class="doc-field-label">Crisis Helpline Shared</div>
                                         <div class="doc-field-value">${ra.crisis_helpline_shared ? 'Yes' : 'No'}</div>
-                                    </div>
                                 </div>
                             </div>
                         </div>
                     `;
                 }
-            // Save edited form values
+            }
+        }
+
+        // Save edited form values
         function saveEditedFields() {
             const note = state.note;
             if (!note) return;

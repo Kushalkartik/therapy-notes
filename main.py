@@ -1070,25 +1070,57 @@ class RiskAssessmentSchema(BaseModel):
         if is_generic_safety:
             level = (self.risk_level or "Low").lower()
             if "high" in level:
-                self.safety_plan_details = (
-                    "A comprehensive crisis safety plan was established. Coping techniques were discussed and "
-                    "practiced. Crisis hotline numbers and resource sheets were provided. Emergency contacts "
-                    "and family involvement were recommended. Next steps and immediate check-ins scheduled."
-                )
+                if self.safety_plan_discussed:
+                    self.safety_plan_details = (
+                        "A comprehensive crisis safety plan was established. Coping techniques were discussed and "
+                        "practiced. Crisis hotline numbers and resource sheets were provided. Emergency contacts "
+                        "and family involvement were recommended. Next steps and immediate check-ins scheduled."
+                    )
+                    self.crisis_resources_provided = True
+                    self.crisis_helpline_shared = True
+                else:
+                    self.safety_plan_details = (
+                        "Immediate safety protocols were initiated due to high risk. A formal safety plan was not "
+                        "completed during the session. Client was advised of crisis resources and emergency services."
+                    )
             elif "medium" in level or "moderate" in level:
-                self.safety_plan_details = (
-                    "A safety plan was co-created and discussed with the client. It includes identifying early "
-                    "warning signs of distress, practicing cognitive reframing techniques, engaging in daily "
-                    "physical activities, and calling clinic emergency contacts or national helplines if crisis "
-                    "thoughts emerge. The client confirmed understanding and verbalized agreement to follow the safety plan."
-                )
+                if self.safety_plan_discussed:
+                    self.safety_plan_details = (
+                        "A safety plan was co-created and discussed with the client. It includes identifying early "
+                        "warning signs of distress, practicing cognitive reframing techniques, engaging in daily "
+                        "physical activities, and calling clinic emergency contacts or national helplines if crisis "
+                        "thoughts emerge. The client confirmed understanding and verbalized agreement to follow the safety plan."
+                    )
+                    self.crisis_helpline_shared = True
+                else:
+                    self.safety_plan_details = (
+                        "Safety plan not formally established during this session. Risk monitoring continues, "
+                        "and safety protocols will be reassessed in the next session."
+                    )
             else:
-                self.safety_plan_details = (
-                    "Standard safety protocol was followed. The client was provided with standard crisis numbers "
-                    "and helpline contacts. The client demonstrated understanding of safety resources and agreed "
-                    "to contact the therapist or emergency services if distress levels escalate significantly."
-                )
-                
+                # Low risk
+                if self.crisis_resources_provided or self.crisis_helpline_shared:
+                    self.safety_plan_details = (
+                        "Standard safety protocol was followed. The client was provided with standard crisis numbers "
+                        "and helpline contacts. The client demonstrated understanding of safety resources and agreed "
+                        "to contact the therapist or emergency services if distress levels escalate significantly."
+                    )
+                else:
+                    self.safety_plan_details = (
+                        "Safety plan not required based on the client's low risk profile. Standard safety protocols "
+                        "and clinical monitoring will be maintained."
+                    )
+        else:
+            # Clean up and align booleans based on LLM custom text to prevent contradictions
+            if "safety plan" in safety_lower and any(term in safety_lower for term in ["co-created", "established", "implemented", "practiced", "completed"]):
+                if not any(neg in safety_lower for neg in ["not co-created", "not established", "no safety plan"]):
+                    self.safety_plan_discussed = True
+            
+            if any(term in safety_lower for term in ["crisis number", "helpline", "hotline", "resource sheet"]):
+                if not any(neg in safety_lower for neg in ["no crisis", "not provided", "none provided", "no helpline", "not shared"]):
+                    self.crisis_resources_provided = True
+                    self.crisis_helpline_shared = True
+                    
         return self
 
 class ClinicalAssessmentSchema(BaseModel):
@@ -3406,12 +3438,18 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="clinical_reasoning">Explain the psychologist's detailed clinical justification for the assigned risk level and lethality assessment.</field>
   <field name="risk_level">Low / Moderate / High</field>
   <field name="protective_factors">Apply R6.</field>
-  <field name="safety_plan_details">Detail the specific steps/coping mechanisms discussed, or "Not required based on risk assessment".</field>
+  <field name="safety_plan_details">
+    REQUIRED NARRATIVE: Write a clinical narrative paragraph (2-4 sentences) detailing the specific safety steps, coping strategies, or support resources discussed in the session.
+    - If the risk level is Low and no safety plan was discussed, write: "Safety plan not required based on the client's low risk profile. Standard safety protocols and clinical monitoring were maintained."
+    - If a safety plan was discussed (safety_plan_discussed=true), detail the specific steps.
+    - If crisis resources/helplines were provided (crisis_resources_provided=true or crisis_helpline_shared=true), explicitly describe what resources were given.
+    - ABSOLUTE CONSISTENCY RULE: This text MUST be 100% consistent with the booleans. If safety_plan_discussed is false, this text must NOT claim a safety plan was discussed or co-created. If crisis_helpline_shared is false, this text must NOT claim helplines were shared.
+  </field>
   <field name="booleans">safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.</field>
-  <field name="clinical_reasoning_consistency">CRITICAL: clinical_reasoning narrative MUST reflect the boolean values.
-    If safety_plan_discussed=false, do NOT mention a safety plan was discussed in clinical_reasoning.
-    If crisis_resources_provided=false, do NOT mention crisis resources were provided in clinical_reasoning.
-    If crisis_helpline_shared=false, do NOT mention a helpline was shared in clinical_reasoning.
+  <field name="clinical_reasoning_consistency">CRITICAL: Both clinical_reasoning and safety_plan_details narratives MUST reflect the boolean values.
+    If safety_plan_discussed=false, do NOT mention a safety plan was discussed or co-created.
+    If crisis_resources_provided=false, do NOT mention crisis resources were provided.
+    If crisis_helpline_shared=false, do NOT mention a helpline was shared.
     Violating this rule is hallucination and is forbidden.
   </field>
 </risk_baseline_rules>
@@ -3556,8 +3594,20 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="clinical_reasoning">Explain the psychologist's detailed clinical justification for the assigned risk level and lethality assessment.</field>
   <field name="risk_level">Low / Moderate / High</field>
   <field name="protective_factors">Apply R6.</field>
-  <field name="safety_plan_details">Detail the specific steps/coping mechanisms discussed, or "Not required based on risk assessment".</field>
+  <field name="safety_plan_details">
+    REQUIRED NARRATIVE: Write a clinical narrative paragraph (2-4 sentences) detailing the specific safety steps, coping strategies, or support resources discussed in the session.
+    - If the risk level is Low and no safety plan was discussed, write: "Safety plan not required based on the client's low risk profile. Standard safety protocols and clinical monitoring were maintained."
+    - If a safety plan was discussed (safety_plan_discussed=true), detail the specific steps.
+    - If crisis resources/helplines were provided (crisis_resources_provided=true or crisis_helpline_shared=true), explicitly describe what resources were given.
+    - ABSOLUTE CONSISTENCY RULE: This text MUST be 100% consistent with the booleans. If safety_plan_discussed is false, this text must NOT claim a safety plan was discussed or co-created. If crisis_helpline_shared is false, this text must NOT claim helplines were shared.
+  </field>
   <field name="booleans">safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.</field>
+  <field name="clinical_reasoning_consistency">CRITICAL: Both clinical_reasoning and safety_plan_details narratives MUST reflect the boolean values.
+    If safety_plan_discussed=false, do NOT mention a safety plan was discussed or co-created.
+    If crisis_resources_provided=false, do NOT mention crisis resources were provided.
+    If crisis_helpline_shared=false, do NOT mention a helpline was shared.
+    Violating this rule is hallucination and is forbidden.
+  </field>
 </risk_assessment_rules>
 
 <treatment_plan_rules>

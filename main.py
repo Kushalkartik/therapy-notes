@@ -2026,7 +2026,7 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         lines.append("\n".join(icd_lines))
 
         merged_str = "\n\n".join(lines)
-        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", "$1", merged_str)
+        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", r"\1", merged_str)
         return merged_str
 
     else:
@@ -2155,7 +2155,7 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         lines.append(icd_section)
 
         merged_str = "\n\n".join(lines)
-        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", "$1", merged_str)
+        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", r"\1", merged_str)
         return merged_str
 
 

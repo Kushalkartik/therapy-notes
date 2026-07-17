@@ -875,10 +875,15 @@
                         <div class="upload-subtext">Supported: MP3, WAV, M4A, OGG, WEBM (Max 50MB)</div>
                         <div id="audioFileInfo" class="hidden"></div>
                     </div>
-                    <div style="text-align: center; margin-top: 10px; margin-bottom: 5px;">
-                        <button type="button" id="loadSampleDataBtn" onclick="loadSampleData()"
+                    <div style="text-align: center; margin-top: 10px; margin-bottom: 5px; display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                        <button type="button" id="loadSampleProgressBtn" onclick="loadSampleData('progress')"
                             style="background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: 'Inter', sans-serif;">
-                            💡 Try with Sample Session Data
+                            💡 Try Progress Demo
+                        </button>
+                        <span style="color: #cbd5e1; font-size: 12px;">|</span>
+                        <button type="button" id="loadSampleIntakeBtn" onclick="loadSampleData('intake')"
+                            style="background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: 'Inter', sans-serif;">
+                            💡 Try Intake Demo
                         </button>
                     </div>
                     <input type="file" id="audioFileInput" class="hidden" accept=".mp3,.wav,.m4a,.ogg,.webm,.aac,.flac">
@@ -1716,13 +1721,25 @@
 
         // Demo Autofill Listener
         document.getElementById('btnDemoAutofill').addEventListener('click', () => {
-            const answers = [
-                "The client was dressed in casual clothes, looked neat and well-groomed, but was fidgeting with her fingers throughout the session. Her speech was a bit rapid and her voice was shaky whenever she talked about the upcoming exams, but otherwise her volume and flow were normal.",
-                "She was very cooperative and receptive to the CBT thought records we went over, and she actively participated in identifying her automatic thoughts. She did seem a little overwhelmed but was willing to try the behavioral sleep homework.",
-                "Compared to last month, she actually reported fewer panic episodes overall. But there's a temporary spike in her general anxiety right now specifically because of the exam pressure.",
-                "The primary driver is severe academic pressure, mixed with some perfectionist tendencies and a fear of failing her family's expectations. This is triggering her worry cycles and directly disrupting her sleep patterns.",
-                "In the next session, we will review her sleep logs, check on the homework, and continue cognitive restructuring for exam-related anxiety. No referrals are needed at this stage."
-            ];
+            const isIntake = sessionCategoryInput.value === 'intake';
+            let answers = [];
+            if (isIntake) {
+                answers = [
+                    "Client has a history of mild childhood anxiety but has never received formal psychiatric treatment, therapy, or psychotropic medications before.",
+                    "No significant medical history or chronic physical health conditions reported.",
+                    "No known family history of psychiatric conditions. The client has not disclosed his anxiety or academic distress to family or friends.",
+                    "Normal developmental milestones. He is a first-year student adjusting to a highly competitive university environment.",
+                    "No history of alcohol, tobacco, or recreational substance use."
+                ];
+            } else {
+                answers = [
+                    "The client was dressed in casual clothes, looked neat and well-groomed, but was fidgeting with her fingers throughout the session. Her speech was a bit rapid and her voice was shaky whenever she talked about the upcoming exams, but otherwise her volume and flow were normal.",
+                    "She was very cooperative and receptive to the CBT thought records we went over, and she actively participated in identifying her automatic thoughts. She did seem a little overwhelmed but was willing to try the behavioral sleep homework.",
+                    "Compared to last month, she actually reported fewer panic episodes overall. But there's a temporary spike in her general anxiety right now specifically because of the exam pressure.",
+                    "The primary driver is severe academic pressure, mixed with some perfectionist tendencies and a fear of failing her family's expectations. This is triggering her worry cycles and directly disrupting her sleep patterns.",
+                    "In the next session, we will review her sleep logs, check on the homework, and continue cognitive restructuring for exam-related anxiety. No referrals are needed at this stage."
+                ];
+            }
             
             answers.forEach((ans, idx) => {
                 const textarea = document.getElementById(`q_answer_${idx}`);
@@ -3447,7 +3464,7 @@
             document.getElementById('pwaHelpModal').style.display = 'none';
         }
 
-        function loadSampleData() {
+        function loadSampleData(category = 'progress') {
             const dummyAudio = new Blob(["silent sample"], { type: 'audio/wav' });
             state.audioFile = new File([dummyAudio], "demo_mode_audio.wav", { type: 'audio/wav' });
             state.audioBlob = null;
@@ -3455,19 +3472,19 @@
             const dummyScribble = new Blob(["silent image"], { type: 'image/png' });
             state.scribbleFile = new File([dummyScribble], "demo_mode_scribble.png", { type: 'image/png' });
 
-            audioFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Audio Dictation (28s)</span>`;
+            audioFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Audio Dictation (${category === 'intake' ? '42s' : '28s'})</span>`;
             audioFileInfo.classList.remove('hidden');
 
             scribbleFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Scribble Pad Notes</span>`;
             scribbleFileInfo.classList.remove('hidden');
 
-            sessionCategoryInput.value = 'progress';
+            sessionCategoryInput.value = category;
             updateGenerateButton();
 
             // Notify user with a toast
             const toast = document.createElement('div');
             toast.style.cssText = "position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 30px; font-size: 13px; font-weight: 600; z-index: 100000; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3); transition: opacity 0.3s; font-family: 'Inter', sans-serif;";
-            toast.innerText = "💡 Sample session loaded! Click 'Generate Note' below.";
+            toast.innerText = `💡 ${category.charAt(0).toUpperCase() + category.slice(1)} session demo loaded! Click 'Generate Note' below.`;
             document.body.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = '0';

@@ -4205,29 +4205,68 @@ async def begin_session(
     is_demo_mode = (audio.filename == "demo_mode_audio.wav")
     
     if is_demo_mode:
-        return BeginSessionResponse(
-            request_id="DEMO_MODE_REQUEST_123",
-            english_transcript=(
-                "Client is a 24-year-old female presenting with mild depressive symptoms and "
-                "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
-                "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
-                "We discussed starting CBT. I assigned sleep hygiene homework."
-            ),
-            scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
-            corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'GAD' spelling"],
-            duration_seconds=28.5,
-            complete=False,
-            questions=[
-                "How did the client look and sound to you today?",
-                "How did the client respond during the session?",
-                "Did the client show any progress since last month?",
-                "What is your brief understanding of what is driving the client's difficulty?",
-                "What is the focus for the next session, and are there any referrals needed?"
-            ],
-            completeness_score=75,
-            missing_elements=["MSE Speech/Psychomotor", "Detailed Sleep Analysis"],
-            draft_note_json=None
-        )
+        detected_category = session_category if session_category in ("intake", "progress") else "progress"
+        if detected_category == "intake":
+            return BeginSessionResponse(
+                request_id="DEMO_MODE_REQUEST_INTAKE",
+                english_transcript=(
+                    "Client is a 19-year-old first-year university student, presenting with significant academic pressure "
+                    "and distress. He reports symptoms of anxiety and a depressed mood that began last month, coinciding "
+                    "with an increase in academic stressors. He appeared exhausted with a slouched posture and visible dark "
+                    "circles. Speech was low in volume and underconfident. He reported feeling anxious and demoralized. "
+                    "Thought process is linear and goal-directed. Denies active or passive suicidal ideation, self-harm, or "
+                    "intent to harm others. History of childhood anxiety represents a vulnerability. He hasn't told his family. "
+                    "Modality is supportive counselling and psychoeducation on stress management. We also discussed physical "
+                    "activity for 25 minutes daily, daily routines, and sleep hygiene."
+                ),
+                scribble_context=(
+                    "Intake scribble: 19yo male university student. Onset: 1mo ago. Anxious mood, slouched posture, coherent thought. "
+                    "SI/SH: Absent. Form: Childhood anxiety vulnerability. Plan: CBT psychoeducation, 25min physical activity daily."
+                ),
+                corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'Adjustment Disorder' spelling"],
+                duration_seconds=42.0,
+                complete=False,
+                questions=[
+                    "What is the client's past psychiatric history (previous therapy, medications)?",
+                    "Does the client have any medical history or conditions?",
+                    "What is the family mental health history, and has the client disclosed their condition?",
+                    "What is the client's social & developmental history (relationships, upbringing)?",
+                    "Is there any substance use history to document?"
+                ],
+                completeness_score=65,
+                missing_elements=[
+                    "Psychiatric History",
+                    "Medical History",
+                    "Family History",
+                    "Social & Developmental History",
+                    "Substance Use History"
+                ],
+                draft_note_json=None
+            )
+        else:
+            return BeginSessionResponse(
+                request_id="DEMO_MODE_REQUEST_PROGRESS",
+                english_transcript=(
+                    "Client is a 24-year-old female presenting with mild depressive symptoms and "
+                    "severe academic anxiety. Sleep is disturbed. Appetite is reduced. "
+                    "Mentions feeling overwhelmed and hopeless about her upcoming exams. No suicidal ideation. "
+                    "We discussed starting CBT. I assigned sleep hygiene homework."
+                ),
+                scribble_context="Scribble notes: 24yo F, academic GAD/MDD symptoms, sleep disturbed, CBT plan, sleep hygiene HW.",
+                corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'GAD' spelling"],
+                duration_seconds=28.5,
+                complete=False,
+                questions=[
+                    "How did the client look and sound to you today?",
+                    "How did the client respond during the session?",
+                    "Did the client show any progress since last month?",
+                    "What is your brief understanding of what is driving the client's difficulty?",
+                    "What is the focus for the next session, and are there any referrals needed?"
+                ],
+                completeness_score=75,
+                missing_elements=["MSE Speech/Psychomotor", "Detailed Sleep Analysis"],
+                draft_note_json=None
+            )
     else:
         # ── Validate audio ────────────────────────────────────────────────────────
         audio_bytes = await audio.read()

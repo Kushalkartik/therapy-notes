@@ -1,4 +1,4 @@
-const CACHE_NAME = 'therapynotes-v6';
+const CACHE_NAME = 'therapynotes-v7';
 const ASSETS = [
   '/',
   '/index.html',

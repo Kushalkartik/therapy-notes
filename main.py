@@ -1401,10 +1401,21 @@ RULES:
 
 - QUESTIONS LIMITS, BUNDLING & SEPARATION RULES:
   * FOR INTAKE SESSIONS:
-    - Check for ALL History of Present Illness elements (Symptom Onset, Course, Functional Impact, Precipitating Event, Reason for Seeking Help) AND all 5 Background History categories (Psychiatric, Medical, Family, Social & Developmental, Substance Use History) AND all 9 MSE domains (Appearance, Behaviour & Speech, Mood, Affect, Thought Process, Thought Content, Perceptions, Cognition/Orientation, Insight/Judgement).
+    - The history section of an intake note has 10 mandatory elements:
+        HPI: (1) Symptom Onset & Timeline, (2) Precipitating Event, (3) Course of Symptoms, (4) Functional Impact, (5) Reason for Seeking Help Now
+        Background: (6) Psychiatric History, (7) Medical History, (8) Family History, (9) Social & Developmental History, (10) Substance Use History
+    - ALL 10 MUST be documented. If any are missing from the dictation/scribble, ask about them.
+    - HARD LIMIT: Max 5 history questions. You MUST merge related topics into single questions to stay within 5.
+    - MANDATORY MERGING STRATEGY (use this exact grouping pattern):
+        Q1 (if missing): Merge symptom onset + precipitating event + baseline → "When did these difficulties begin, what was happening in the client's life at that time, and was there a specific event that triggered or worsened things?"
+        Q2 (if missing): Merge symptom course + functional impact + why now → "How have these symptoms progressed since they began, how are they affecting the client's day-to-day life, and what led the client to seek help at this point?"
+        Q3 (if missing): Psychiatric history → "Has the client previously attended therapy, taken psychiatric medication, or been hospitalised for any mental health concern?"
+        Q4 (if missing): Merge medical history + family history → "Does the client have any significant physical health conditions or current medications, and is there any family history of mental health difficulties?"
+        Q5 (if missing): Merge social/developmental history + substance use → "Can you share anything about the client's upbringing, family background, and relationships, and has the client used alcohol, tobacco, or any other substances?"
+    - If some elements were already captured, only ask questions for the missing ones, still merging to stay within 5.
     - SEPARATION: Separate into:
-      1. `history_questions`: Gaps in HPI timeline AND background history. Max 5 questions total. PRIORITISE HPI questions (onset, course, functional impact, precipitating event, why now) over background history questions.
-      2. `mse_questions`: Gaps in client's in-session presentation / Mental Status Exam (MSE). Max 5 questions.
+      1. `history_questions`: All merged history/HPI gap questions (max 5 total).
+      2. `mse_questions`: Gaps in client's in-session MSE presentation (max 5 questions).
     - Also populate `questions` as a flat combined list (`history_questions + mse_questions`).
   * FOR PROGRESS SESSIONS:
     - HARD CAP: Max 5 questions. Put under `mse_questions` and flat `questions` list. `history_questions` must be empty.
@@ -1443,19 +1454,23 @@ INTAKE_COMPLETENESS_ELEMENTS = """
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ADDITIONAL MANDATORY ELEMENTS FOR INTAKE/INITIAL SESSIONS:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SECTION A — HISTORY OF PRESENT ILLNESS (Carlat Chronological Narrative):
-13. SYMPTOM ONSET & TIMELINE  — When did the client first notice these difficulties, and what was happening in their life at that point? Was the onset sudden or gradual?
-14. SYMPTOM COURSE & PROGRESSION — How have the symptoms changed or progressed since they first began? Are they continuous, episodic, or worsening?
-15. FUNCTIONAL IMPACT          — How have these difficulties affected the client's daily life — their studies or work, sleep, appetite, and relationships?
-16. PRECIPITATING EVENT        — Was there a specific life event, change, or stressor that coincided with when the symptoms began or worsened?
-17. REASON FOR SEEKING HELP NOW — What specifically led the client to seek help at this point in time, rather than earlier?
+All 10 of the following MUST be documented for a complete intake note.
+If ANY are missing from the dictation and scribble context, ask about them.
+Merge related elements into a single question to stay within the 5-question limit.
 
-SECTION B — BACKGROUND HISTORY:
-18. PAST PSYCHIATRIC HISTORY  — Has the client attended therapy, taken psychiatric medication, or been hospitalised for a mental health concern in the past?
-19. MEDICAL HISTORY           — Does the client have any physical health conditions or ongoing medications relevant to the current presentation?
-20. FAMILY MENTAL HEALTH HISTORY — Is there any family history of mental health conditions worth noting?
-21. SOCIAL & DEVELOPMENTAL HISTORY — Can you share anything about the client's upbringing, school experience, peer relationships, or family environment?
-22. SUBSTANCE USE HISTORY      — Has the client used alcohol, tobacco, or any other substances, currently or in the past?
+HISTORY OF PRESENT ILLNESS (HPI):
+13. SYMPTOM ONSET & TIMELINE  — When symptoms first appeared; sudden or gradual onset; approximate timeframe.
+14. PRECIPITATING EVENT        — Specific life event or stressor that coincided with onset or worsening.
+15. COURSE OF SYMPTOMS         — How symptoms have changed/progressed since onset (continuous, episodic, worsening).
+16. FUNCTIONAL IMPACT          — Impact on daily life: studies/work, sleep, appetite, social relationships.
+17. REASON FOR SEEKING HELP NOW — Why the client is seeking help at this specific point in time.
+
+BACKGROUND HISTORY:
+18. PAST PSYCHIATRIC HISTORY   — Prior therapy, psychiatric medication, hospitalisation for mental health.
+19. MEDICAL HISTORY            — Physical health conditions, ongoing medications relevant to presentation.
+20. FAMILY MENTAL HEALTH HISTORY — Family history of mental health conditions.
+21. SOCIAL & DEVELOPMENTAL HISTORY — Childhood, upbringing, schooling, peer relationships, family environment.
+22. SUBSTANCE USE HISTORY       — Use of alcohol, tobacco, or other substances (current or past).
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"""
 
 PROGRESS_COMPLETENESS_ELEMENTS = """"""

@@ -1061,7 +1061,7 @@
 
     <script>
         // Register PWA Service Worker with self-healing update detection
-        const CURRENT_VERSION = 'therapynotes-v7';
+        const CURRENT_VERSION = 'therapynotes-v8';
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 const cachedVer = localStorage.getItem('sw_version');
@@ -1632,7 +1632,7 @@
                     state.scribbleContext = data.scribble_context;
                     state.draftNoteJson = data.draft_note_json;
 
-                    renderQuestions(data.questions);
+                    renderQuestions(data);
 
                     // Show or hide the Auto-fill demo box based on file name
                     const demoBox = document.getElementById('demoAutofillContainer');
@@ -1656,35 +1656,85 @@
             }
         });
 
+        // Helper to render an individual question card
+        function createQuestionCard(q, globalIdx) {
+            const qCard = document.createElement('div');
+            qCard.className = 'question-card';
+            qCard.innerHTML = `
+                <div class="question-text" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+                    <div style="display: flex; align-items: flex-start; gap: 0.5rem;">
+                        <span class="question-num">Question ${globalIdx + 1}</span>
+                        <span>${escapeHtml(q)}</span>
+                    </div>
+                    <button class="mic-button question-mic-btn" id="q_mic_${globalIdx}" data-idx="${globalIdx}" title="Record answer for Question ${globalIdx + 1}" style="width: 30px; height: 30px; font-size: 0.9rem; flex-shrink: 0; background: #ffffff; color: var(--accent-color); border: 1px solid var(--accent-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color 0.2s, color 0.2s;">🎤</button>
+                </div>
+                <div id="q_status_${globalIdx}" class="hidden" style="font-size: 13px; color: var(--accent-color); font-weight: 600; margin: 0.5rem 0;">
+                    <span>⏺️</span> Recording... <span id="q_timer_${globalIdx}">00:00</span>
+                </div>
+                <div id="q_transcribing_${globalIdx}" class="hidden" style="font-size: 13px; color: var(--text-secondary); margin: 0.5rem 0;">
+                    ⏳ Transcribing audio answers...
+                </div>
+                <textarea class="section-textarea follow-up-answer-val" id="q_answer_${globalIdx}" data-idx="${globalIdx}" placeholder="Type or record answer for Question ${globalIdx + 1}..."></textarea>
+            `;
+            questionsContainer.appendChild(qCard);
+
+            // Add click listener for individual mic
+            const qMic = qCard.querySelector(`#q_mic_${globalIdx}`);
+            qMic.addEventListener('click', () => toggleQuestionMicRecording(globalIdx));
+        }
+
         // Dynamic Questions Rendering
-        function renderQuestions(questions) {
+        function renderQuestions(data) {
             questionsContainer.innerHTML = '';
 
-            questions.forEach((q, idx) => {
-                const qCard = document.createElement('div');
-                qCard.className = 'question-card';
-                qCard.innerHTML = `
-                    <div class="question-text" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
-                        <div style="display: flex; align-items: flex-start; gap: 0.5rem;">
-                            <span class="question-num">Question ${idx + 1}</span>
-                            <span>${escapeHtml(q)}</span>
-                        </div>
-                        <button class="mic-button question-mic-btn" id="q_mic_${idx}" data-idx="${idx}" title="Record answer for Question ${idx + 1}" style="width: 30px; height: 30px; font-size: 0.9rem; flex-shrink: 0; background: #ffffff; color: var(--accent-color); border: 1px solid var(--accent-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color 0.2s, color 0.2s;">🎤</button>
-                    </div>
-                    <div id="q_status_${idx}" class="hidden" style="font-size: 13px; color: var(--accent-color); font-weight: 600; margin: 0.5rem 0;">
-                        <span>⏺️</span> Recording... <span id="q_timer_${idx}">00:00</span>
-                    </div>
-                    <div id="q_transcribing_${idx}" class="hidden" style="font-size: 13px; color: var(--text-secondary); margin: 0.5rem 0;">
-                        ⏳ Transcribing audio answers...
-                    </div>
-                    <textarea class="section-textarea follow-up-answer-val" id="q_answer_${idx}" data-idx="${idx}" placeholder="Type or record answer for Question ${idx + 1}..."></textarea>
-                `;
-                questionsContainer.appendChild(qCard);
+            const historyQs = data.history_questions || [];
+            const mseQs = data.mse_questions || [];
 
-                // Add click listener for individual mic
-                const qMic = qCard.querySelector(`#q_mic_${idx}`);
-                qMic.addEventListener('click', () => toggleQuestionMicRecording(idx));
-            });
+            // Fallback for progress or legacy response without sections
+            if (historyQs.length === 0 && mseQs.length === 0) {
+                const flatQs = data.questions || [];
+                flatQs.forEach((q, idx) => {
+                    createQuestionCard(q, idx);
+                });
+                return;
+            }
+
+            // Section 1: Client Background & Past History Questions
+            if (historyQs.length > 0) {
+                const histHeader = document.createElement('div');
+                histHeader.innerHTML = `
+                    <h4 style="font-size: 14px; font-weight: 700; color: #1e3a8a; margin-top: 1.5rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-family: 'Inter', sans-serif;">
+                        <span>📜</span> Section 1: Client Background & Past History Questions
+                    </h4>
+                    <p style="font-size: 12px; color: #64748b; margin-bottom: 1rem; line-height: 1.4; font-family: 'Inter', sans-serif;">
+                        Provide any missing information regarding the client's past psychiatric, medical, family, social, or substance use history.
+                    </p>
+                `;
+                questionsContainer.appendChild(histHeader);
+
+                historyQs.forEach((q, idx) => {
+                    createQuestionCard(q, idx);
+                });
+            }
+
+            // Section 2: Clinical & MSE Follow-up Questions
+            if (mseQs.length > 0) {
+                const mseHeader = document.createElement('div');
+                mseHeader.innerHTML = `
+                    <h4 style="font-size: 14px; font-weight: 700; color: #701a75; margin-top: 2rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-family: 'Inter', sans-serif;">
+                        <span>🧠</span> Section 2: Clinical & MSE Follow-up Questions
+                    </h4>
+                    <p style="font-size: 12px; color: #64748b; margin-bottom: 1rem; line-height: 1.4; font-family: 'Inter', sans-serif;">
+                        Provide details regarding the client's present appearance, speech, behavior, thoughts, perceptions, or insight observed during the session.
+                    </p>
+                `;
+                questionsContainer.appendChild(mseHeader);
+
+                mseQs.forEach((q, idx) => {
+                    const globalIdx = historyQs.length + idx;
+                    createQuestionCard(q, globalIdx);
+                });
+            }
         }
 
         // Clarifications Submission (Phase 2)
@@ -1748,11 +1798,18 @@
             let answers = [];
             if (isIntake) {
                 answers = [
-                    "Client has a history of mild childhood anxiety but has never received formal psychiatric treatment, therapy, or psychotropic medications before.",
-                    "No significant medical history or chronic physical health conditions reported.",
-                    "No known family history of psychiatric conditions. The client has not disclosed his anxiety or academic distress to family or friends.",
-                    "Normal developmental milestones. He is a first-year student adjusting to a highly competitive university environment.",
-                    "No history of alcohol, tobacco, or recreational substance use."
+                    // Historical answers (Questions 1 to 5)
+                    "No, the client did not mention any history of past therapy, hospitalization, or mental health medication.",
+                    "No physical health conditions or medical history relevant to the current academic stressors.",
+                    "No known family history of mental health conditions.",
+                    "First-year student adjusting to university. He has set high self-expectations and feels pressured by peer performance.",
+                    "No substance use reported.",
+                    // MSE answers (Questions 6 to 10)
+                    "Client appeared exhausted, slouched, and had visible dark circles. Speech was low and underconfident.",
+                    "Casual clothes, moderately groomed, body posture was slouched, and facial expressions were defeated.",
+                    "Main worry is high self-expectations and the pressure of family trust, leading to worry cycles.",
+                    "Insight is fair; recognizes stress but attributes it strictly to academic performance. Highly motivated for change.",
+                    "No unusual sensory experiences, hallucinations, or perceptual disturbances reported."
                 ];
             } else {
                 answers = [

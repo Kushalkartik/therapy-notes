@@ -745,6 +745,8 @@ class ScribbleCorrectionSchema(BaseModel):
 
 class CompletenessCheckSchema(BaseModel):
     missing_elements: List[str]
+    history_questions: List[str]
+    mse_questions: List[str]
     questions: List[str]
     completeness_score: int
 
@@ -1214,6 +1216,8 @@ class BeginSessionResponse(BaseModel):
     # complete=True  → note is populated
     note: Optional[ClinicalNoteSchema] = None
     # complete=False → questions are populated
+    history_questions: Optional[List[str]] = None
+    mse_questions: Optional[List[str]] = None
     questions: Optional[List[str]] = None
     completeness_score: Optional[int] = None
     missing_elements: Optional[List[str]] = None
@@ -1344,14 +1348,18 @@ RULES:
 - Risk Assessment (element 5) is critical and legally mandatory. Always prioritise it.
 - Therapeutic Technique (element 6) is mandatory per RCI. Always prioritise it.
 
-- QUESTIONS LIMITS & BUNDLING RULES:
+- QUESTIONS LIMITS, BUNDLING & SEPARATION RULES:
   * FOR INTAKE SESSIONS:
     - You must specifically check for all 5 Historical/Background categories (Psychiatric, Medical, Family, Social & Developmental, Substance Use History) AND all 9 MSE domains (Appearance, Behaviour & Speech, Mood, Affect, Thought Process, Thought Content, Perceptions, Cognition/Orientation, Insight/Judgement).
-    - If any of these are missing from the raw inputs, you MUST generate follow-up questions to ask the therapist about them.
-    - HARD LIMITS: You are allowed to ask up to 5 specific Historical questions AND up to 5 specific MSE questions (maximum 10 questions total for Intake).
-    - Do NOT bundle all history questions into a single question. Ask distinct, direct questions for each missing category (e.g. "Did the client mention any family mental health history?", "Does the client have any medical history?", "Is there any history of substance use?").
+    - If any of these are missing from the raw inputs, you MUST generate follow-up questions to ask the therapist.
+    - SEPARATION: Separate the generated questions into two lists:
+      1. `history_questions`: Questions related strictly to the client's past history (e.g. Psychiatric, Medical, Family, Social, Substance Use). Max 5 questions.
+      2. `mse_questions`: Questions related to client's in-session presentation and Mental Status Examination (MSE) (e.g. appearance, speech, behavior, thoughts, perceptions, insight). Max 5 questions.
+    - Also populate `questions` as a flat, combined list of `history_questions + mse_questions` for backwards compatibility.
+    - Do NOT bundle all history questions into a single question. Ask distinct, direct questions for each missing category (e.g., "Family history of psychiatric conditions?" or "Substance use history?").
   * FOR PROGRESS SESSIONS:
     - HARD CAP: Do not ask more than 5 questions total.
+    - Populate all progress questions under `mse_questions` (and the flat combined `questions` list). Leave `history_questions` as an empty list.
     - COMPOUND BUNDLING: Group missing elements by clinical domain into compound questions.
       Never ask more than one question per domain. Domains and their priority order:
         Q1 (HIGHEST): Risk and Safety — suicidal ideation, self-harm, harm to others
@@ -1359,10 +1367,10 @@ RULES:
         Q3: Client Presentation — how was the client feeling, and how did they look and speak today?
         Q4: Progress/Plan — see session-type rules below
         Q5: Plan — what happens next, any tasks assigned, next appointment date?
-    - If completeness_score >= 75 and no legally critical element is missing, return empty questions list.
+    - If completeness_score >= 75 and no legally critical element is missing, return empty questions lists.
 
-- Questions must be brief, direct, and in plain everyday language that a therapist can immediately understand and answer in one sentence. No clinical jargon in question text.
-- QUESTION LANGUAGE RULE: Never use terms like "subjective emotional self-report", "objective observation of affect", "clinical formulation", "conceptualization", "psychomotor activity", or similar academic terms in question text. Always translate to plain English (e.g., "How was the client feeling?" not "What was the client's subjective emotional self-report?").
+- Questions must be extremely brief, to the point, and direct (e.g. maximum 6-8 words). Avoid wordy or redundant formulations.
+- QUESTION LANGUAGE RULE: Never use terms like "subjective emotional self-report", "objective observation of affect", "clinical formulation", "conceptualization", "psychomotor activity", or similar academic terms in question text. Always translate to plain English (e.g. "Family mental health history?" not "Did the client share any family history of mental health conditions?").
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SESSION-TYPE-SPECIFIC RULES (CRITICAL — follow exactly):
@@ -2789,7 +2797,7 @@ async def check_completeness(
             logger.error(f"[{req_id}] GPT-4o completeness failed: {exc_gh}")
 
     logger.error(f"[{req_id}] All completeness checks failed. Defaulting to complete=False.")
-    return CompletenessCheckSchema(missing_elements=[], questions=[], completeness_score=70)
+    return CompletenessCheckSchema(missing_elements=[], history_questions=[], mse_questions=[], questions=[], completeness_score=70)
 
 
 def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribble: str, followup: str) -> ClinicalNoteSchema:
@@ -4533,6 +4541,20 @@ async def begin_session(
     if is_demo_mode:
         detected_category = session_category if session_category in ("intake", "progress") else "progress"
         if detected_category == "intake":
+            h_qs = [
+                "Any past psychiatric treatment (therapy, hospitalization, medications)?",
+                "Any physical health conditions or medical history?",
+                "Any family history of mental health conditions?",
+                "Details on developmental milestones, peer relations, or upbringing?",
+                "Any history of alcohol, tobacco, or other substances?"
+            ]
+            m_qs = [
+                "Observations on client's appearance, hygiene, or grooming?",
+                "Observations on client's posture, speech, or motor behavior?",
+                "Observations on client's thought content or specific worries?",
+                "Observations on client's cognitive status, orientation, or insight?",
+                "Observations on client's perceptual status or unusual experiences?"
+            ]
             return BeginSessionResponse(
                 request_id="DEMO_MODE_REQUEST_INTAKE",
                 english_transcript=(
@@ -4552,13 +4574,9 @@ async def begin_session(
                 corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'Adjustment Disorder' spelling"],
                 duration_seconds=42.0,
                 complete=False,
-                questions=[
-                    "What is the client's past psychiatric history (previous therapy, medications)?",
-                    "Does the client have any medical history or conditions?",
-                    "What is the family mental health history, and has the client disclosed their condition?",
-                    "What is the client's social & developmental history (relationships, upbringing)?",
-                    "Is there any substance use history to document?"
-                ],
+                history_questions=h_qs,
+                mse_questions=m_qs,
+                questions=h_qs + m_qs,
                 completeness_score=65,
                 missing_elements=[
                     "Psychiatric History",
@@ -4570,6 +4588,13 @@ async def begin_session(
                 draft_note_json=None
             )
         else:
+            m_qs = [
+                "Observations on client's appearance, grooming, or presentation?",
+                "How did the client respond during the session?",
+                "Progress or regression observed since last month?",
+                "Therapist's brief clinical formulation or drivers of distress?",
+                "Next session focus, referrals, or plan updates?"
+            ]
             return BeginSessionResponse(
                 request_id="DEMO_MODE_REQUEST_PROGRESS",
                 english_transcript=(
@@ -4582,13 +4607,9 @@ async def begin_session(
                 corrections_made=["Corrected 'CBT' phonetic alignment", "Normalized 'GAD' spelling"],
                 duration_seconds=28.5,
                 complete=False,
-                questions=[
-                    "How did the client look and sound to you today?",
-                    "How did the client respond during the session?",
-                    "Did the client show any progress since last month?",
-                    "What is your brief understanding of what is driving the client's difficulty?",
-                    "What is the focus for the next session, and are there any referrals needed?"
-                ],
+                history_questions=[],
+                mse_questions=m_qs,
+                questions=m_qs,
                 completeness_score=75,
                 missing_elements=["MSE Speech/Psychomotor", "Detailed Sleep Analysis"],
                 draft_note_json=None
@@ -4674,9 +4695,11 @@ async def begin_session(
     scribble_context     = correction_result.scribble_context
     corrections_made     = correction_result.corrections_made
 
-    questions        = completeness_result.questions
-    missing_elements = completeness_result.missing_elements
-    score            = completeness_result.completeness_score
+    questions         = completeness_result.questions or []
+    history_questions = completeness_result.history_questions or []
+    mse_questions     = completeness_result.mse_questions or []
+    missing_elements  = completeness_result.missing_elements
+    score             = completeness_result.completeness_score
 
     if not questions:
         # Complete — generate note using the unified parallel pipeline
@@ -4720,6 +4743,8 @@ async def begin_session(
             corrections_made=corrections_made,
             duration_seconds=round(duration, 1),
             complete=False,
+            history_questions=history_questions,
+            mse_questions=mse_questions,
             questions=questions,
             completeness_score=score,
             missing_elements=missing_elements,

@@ -1060,9 +1060,32 @@
     </div>
 
     <script>
-        // Register PWA Service Worker
+        // Register PWA Service Worker with self-healing update detection
+        const CURRENT_VERSION = 'therapynotes-v7';
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
+                const cachedVer = localStorage.getItem('sw_version');
+                if (cachedVer !== CURRENT_VERSION) {
+                    navigator.serviceWorker.getRegistrations().then(registrations => {
+                        for (let registration of registrations) {
+                            registration.unregister();
+                        }
+                    });
+                    if (window.caches) {
+                        caches.keys().then(names => {
+                            for (let name of names) {
+                                caches.delete(name);
+                            }
+                        });
+                    }
+                    localStorage.setItem('sw_version', CURRENT_VERSION);
+                    console.log('Cleared stale SW cache and updated to version:', CURRENT_VERSION);
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 500);
+                    return;
+                }
+
                 navigator.serviceWorker.register('/sw.js')
                     .then(reg => console.log('Service Worker registered successfully:', reg.scope))
                     .catch(err => console.error('Service Worker registration failed:', err));

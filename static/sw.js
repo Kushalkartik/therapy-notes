@@ -30,12 +30,23 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  // Only intercept HTTP/HTTPS requests (ignores ws://, chrome-extension://, etc.)
+  // Network-first strategy for instant updates, falling back to cache if offline
   if (event.request.url.startsWith('http')) {
     event.respondWith(
-      caches.match(event.request).then(response => {
-        return response || fetch(event.request);
-      })
+      fetch(event.request)
+        .then(response => {
+          // If valid response, cache it
+          if (response && response.status === 200 && response.type === 'basic') {
+            const responseClone = response.clone();
+            caches.open(CACHE_NAME).then(cache => {
+              cache.put(event.request, responseClone);
+            });
+          }
+          return response;
+        })
+        .catch(() => {
+          return caches.match(event.request);
+        })
     );
   }
 });

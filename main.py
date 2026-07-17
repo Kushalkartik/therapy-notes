@@ -3039,6 +3039,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
     <mse_field name="behaviour_and_speech">
       OBSERVABLE MOTOR and VOCAL patterns.
       Include ONLY: eye contact, psychomotor activity, gestures, motor coordination, speech rate, volume, fluency, coherence.
+      - DETAILED SPEECH & MOTOR MANDATE: If the inputs mention indicators of physical anxiety, motor tension, fidgeting, psychomotor restlessness, or vocal features (such as quiet, low-volume, hesitant speech, or rapid speech), you MUST explicitly document them here. Never leave this field as "not reported" when these speech or motor observations are present.
       Absent: write exactly "Behaviour and speech characteristics not reported in this session."
     </mse_field>
     <mse_field name="mood">
@@ -3252,11 +3253,9 @@ def _build_xml_system_instruction(session_category: str) -> str:
 
 <client_presentation_rules>
   <field name="chief_concern">
-    Document what the client presented with: the reason for seeking help, specific difficulties,
-    duration of symptoms, and what triggered help-seeking now. Extract from ALL inputs (dictation, follow-up answers, scribble notes).
-    MANDATORY: Never output "None documented" here. If the therapist did not state an explicit chief
-    concern, derive it from the main focus of today's session as described in the inputs.
-    Every intake session has a reason the client came — find it and document it.
+    Document what the client presented with.
+    - REQUIRED CONCISE NARRATIVE: Write a brief, 1–2 sentence statement summarizing only the primary presenting concern, duration of symptoms, and the immediate trigger. Do NOT write a chronological history, list functional impacts, or repeat the HPI timeline. Keep it extremely brief, clinical, and focused.
+    - MANDATORY: Never output "None documented" here. If not explicit, derive it from the main focus of today's session.
   </field>
   <field name="significant_themes">Apply R3. Translate any clinical terms to the underlying life situation
     using the R3 translation principle. Return an empty list only if the therapist described zero life
@@ -3316,11 +3315,11 @@ def _build_xml_system_instruction(session_category: str) -> str:
     — Schooling history (academic performance, transitions, peer relationships)
     — Social functioning in adolescence vs. current (withdrawal, isolation, friendships)
     — Current living situation (hostel, home, shared accommodation)
-    — Occupational or academic status
+    — Occupational or academic status (including specific university/college name, current year/semester of study, and engineering branch/major if mentioned)
     — Significant life events or transitions (moving cities, relationship changes, losses)
     — Cultural or religious context if relevant
     If NOT mentioned: "Not documented"
-    EXAMPLE of required detail level: "Client is the only child of a middle-class family from Delhi, where strong academic expectations from both parents were a consistent feature of the home environment throughout childhood and school years. Client reports having been socially active and maintaining a stable peer network during school, performing adequately academically under this pressure. Following admission to IIT Roorkee, client reports a significant decline in social functioning, describing hostel life as isolating and reporting difficulty forming meaningful peer connections in the new academic environment. Client is currently residing in the institute hostel."
+    EXAMPLE of required detail level: "Client is the only child of a middle-class family from Delhi, where strong academic expectations from both parents were a consistent feature of the home environment throughout childhood and school years. Client reports having been socially active and maintaining a stable peer network during school, performing adequately academically under this pressure. Following admission to study engineering at IIT Roorkee, where client is currently in their first year (second semester), client reports a significant decline in social functioning, describing hostel life as isolating and reporting difficulty forming peer connections. Client is currently residing in the institute hostel."
   </field>
 
   <field name="substance_use_history">
@@ -3368,26 +3367,19 @@ def _build_xml_system_instruction(session_category: str) -> str:
   </field>
 
   <field name="symptom_course">
-    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
-    — Overall trajectory since onset: continuous, episodic, worsening, fluctuating, or improving
-    — Specific changes in symptom intensity or frequency over time
-    — Any periods of relative improvement and what contributed to them
-    — Current symptom status (stable, worsening, crisis point) at the time of this session
+    REQUIRED NARRATIVE: Write 2-4 sentences focusing strictly on the PATTERN, FREQUENCY, and TRAJECTORY of the symptoms since onset (e.g., progressive worsening, fluctuating severity, episodic spikes).
+    - CRITICAL NON-REDUNDANCY RULE: Do NOT list or describe individual symptoms (like concentration loss, sleep, or social withdrawal) in detail again here. Focus purely on the macro-evolution of the clinical picture (e.g. progressive deterioration, stable but severe, periods of subclinical worry).
     Look in: follow-up answers about "how have things been going since", "how have symptoms progressed", or "has it gotten better or worse"
     Default ONLY if completely absent: "Symptom course was not reported in this session."
-    EXAMPLE: "Since onset, the client's difficulties have followed a progressive course, with symptoms worsening over the three months preceding this presentation. Initial sleep difficulties and worry have expanded to include concentration deficits, academic avoidance behaviours, and significant withdrawal from peer social activities. The client reported no periods of meaningful improvement during this time, and described the current level of impairment as the most significant they have experienced."
+    EXAMPLE: "Since onset, the client's difficulties have followed a progressive course, with overall symptom severity steadily increasing over the three months leading up to this presentation. The client reported no periods of temporary improvement or remission during this timeframe, describing a continuous decline in coping capacity as the academic term advanced. The presentation was described as reaching its peak impairment immediately prior to the current session."
   </field>
 
   <field name="functional_impact">
-    REQUIRED NARRATIVE: Write 2-4 sentences covering EACH functional domain that was mentioned. Address each domain separately:
-    — Academic or occupational functioning (attendance, grades, deadlines, productivity)
-    — Sleep (difficulty falling asleep, staying asleep, hypersomnia, sleep quality)
-    — Appetite and eating (changes in appetite, weight, eating patterns)
-    — Social functioning (withdrawal, isolation, relationship quality)
-    — Self-care and daily activities (hygiene, motivation, basic functioning)
+    REQUIRED NARRATIVE: Write 2-4 sentences describing the direct IMPAIRMENT and CONCRETE CONSEQUENCES of the symptoms on the client's daily life.
+    - CRITICAL NON-REDUNDANCY RULE: Focus purely on functional outcomes (e.g. missed deadlines, lecture absenteeism, social avoidance behaviors, inability to sleep, or changes in eating routines). Do NOT list internal symptoms (e.g., do not repeat "client has concentration difficulty" or "client experiences anxiety" unless directly describing a functional breakdown).
     Look in: follow-up answers about "how are these difficulties affecting daily life" or specific domain impacts
     Default ONLY if completely absent: "Functional impact was not reported in this session."
-    EXAMPLE: "Client reports significant functional impairment across multiple domains. Academically, the client missed two major assignment deadlines in the preceding fortnight and reports markedly reduced ability to concentrate during lectures and self-study periods. Sleep has been substantially disrupted, with the client describing difficulty initiating sleep, frequent nocturnal awakenings, and an overall reduction in sleep quality. Social functioning has also deteriorated, with the client reporting progressive withdrawal from peer interactions in the hostel and avoiding group study sessions that were previously a source of support."
+    EXAMPLE: "Client reports significant functional impairment across multiple domains. Academically, the client missed two major assignment deadlines in the preceding fortnight and reports markedly reduced study productivity. Daily routines are substantially disrupted, including a breakdown in regular sleep cycles with delayed onset and frequent nocturnal awakenings. Socially, the client avoids group study sessions and peer interactions in the hostel."
   </field>
 
   <field name="why_now">
@@ -3458,19 +3450,11 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="clinical_formulation">
     3P model — three sentences:
     Sentence 1 (Predisposing): Write ONLY what was explicitly mentioned about background vulnerabilities.
-      If nothing mentioned, you MUST write exactly: "No historical predisposing factors reported."
-      NEVER assume, invent, or extrapolate any details regarding the client's past psychiatric, medical, developmental, or childhood history (e.g. do NOT write "unspecified childhood difficulties", "childhood anxiety", "early difficulties", etc.).
+      Keep it strictly to ONE brief sentence. If nothing: "No historical predisposing factors reported."
     Sentence 2 (Precipitating): Write the specific triggering stressor and its timeline.
-      LIFE-EVENT RECOGNITION: A precipitating stressor does NOT need to be stated as a cause.
-      Any significant life event mentioned with a timeframe IS the precipitating stressor:
-        "delivered baby three months ago" → precipitating stressor: postpartum transition
-        "lost wife/husband/parent six months ago" → precipitating stressor: bereavement
-        "started new job / failed exam / moved cities / relationship ended" → precipitating stressor
-      Write it as: "The precipitating stressor appears to be [event] occurring [timeframe]."
-      ONLY write "No acute precipitating stressors reported." if the therapist described NO life event
-      and NO identifiable onset whatsoever.
-    Sentence 3 (Perpetuating): Write maintaining factors the therapist described.
-      If not mentioned: "No maintaining factors reported."
+      Keep it strictly to ONE brief sentence formatted as: "The precipitating stressor appears to be [event] occurring [timeframe]."
+    Sentence 3 (Perpetuating): Write maintaining factors. Keep it strictly to ONE brief sentence. If not mentioned: "No maintaining factors reported."
+    CRITICAL: Keep this summary extremely concise. Avoid repeating verbatim descriptions or details from the HPI or full 4Ps formulation.
     Do NOT include a diagnosis statement here — that goes in working_diagnosis.
   </field>
   <field name="working_diagnosis">
@@ -3612,7 +3596,9 @@ def _build_xml_system_instruction(session_category: str) -> str:
 
 <treatment_plan_rules>
   <field name="between_session_tasks">Apply R10.</field>
-  <field name="skills_to_practise">Apply R10. List only specific names of skills assigned. If none, return empty list [].</field>
+  <field name="skills_to_practise">
+    List the specific names of therapeutic skills, exercises, or behavioral protocols assigned/practiced (e.g., 'Sleep Hygiene Protocol', 'Structured Physical Activity Schedule', 'Cognitive Reframing'). If none, return empty list [].
+  </field>
   <field name="next_session_focus">Apply R10. Capture next session focus if therapist mentioned it in dictation or follow-up answers. If not discussed, write exactly "None documented".</field>
   <field name="referrals">Apply R1 fallback if not mentioned.</field>
   <field name="safety_plan">Apply R10. Detail coping strategies and steps. If not: "None documented".</field>
@@ -3695,6 +3681,7 @@ def _build_validation_system_instruction(session_category: str) -> str:
     </mse_field>
     <mse_field name="behaviour_and_speech">
       OBSERVABLE. Physical presentation and speech only. Grooming, eye contact, posture, psychomotor activity, speech rate, volume, fluency, coherence.
+      - DETAILED SPEECH & MOTOR MANDATE: If the inputs mention indicators of physical anxiety, motor tension, fidgeting, psychomotor restlessness, or vocal features (such as quiet, low-volume, hesitant speech, or rapid speech), you MUST explicitly document them here. Never leave this field as "not reported" when these speech or motor observations are present.
       CRITICAL: NEVER write engagement, motivation, cooperativeness, or willingness here. Those belong in client_engagement_level or response_to_intervention.
       Absent: write exactly "Behaviour and speech characteristics not reported in this session."
     </mse_field>
@@ -3722,7 +3709,7 @@ def _build_validation_system_instruction(session_category: str) -> str:
       Format: "Client was assigned to [task] and to [task]."
       Only include tasks explicitly mentioned. If none, write "None documented."
     </between_session_tasks>
-    <skills_to_practise>List only specific names of therapeutic skills/exercises. If none, return empty list [].</skills_to_practise>
+    <skills_to_practise>List the specific names of therapeutic skills, exercises, or behavioral protocols assigned/practiced (e.g., 'Sleep Hygiene Protocol', 'Structured Physical Activity Schedule', 'Cognitive Reframing'). If none, return empty list [].</skills_to_practise>
     <safety_plan>Detail specific coping strategies. If none, write "None documented."</safety_plan>
     <next_session_focus>Capture next session focus if therapist mentioned it. If not, write exactly "None documented."</next_session_focus>
     <next_appointment>Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client."</next_appointment>
@@ -3813,6 +3800,7 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     <mse_field name="behaviour_and_speech">
       OBSERVABLE MOTOR and VOCAL patterns from ALL inputs.
       Include ONLY: eye contact, psychomotor activity, speech rate, volume, fluency, coherence.
+      - DETAILED SPEECH & MOTOR MANDATE: If the inputs mention indicators of physical anxiety, motor tension, fidgeting, psychomotor restlessness, or vocal features (such as quiet, low-volume, hesitant speech, or rapid speech), you MUST explicitly document them here. Never leave this field as "not reported" when these speech or motor observations are present.
       Absent: write exactly "Behaviour and speech characteristics not reported in this session."
     </mse_field>
     <mse_field name="affect">
@@ -3901,18 +3889,18 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
 <session_type>INTAKE</session_type>
 <field_instructions>
   <field name="chief_concern">
-    Document what the client presented with: the reason for seeking help, specific difficulties, duration of symptoms, and what triggered help-seeking now. Extract from ALL inputs (dictation, follow-up answers, scribble notes).
-    MANDATORY: Never output "None documented" here. If the therapist did not state an explicit chief concern, derive it from the main focus of today's session as described in the inputs.
+    Document what the client presented with.
+    - REQUIRED CONCISE NARRATIVE: Write a brief, 1–2 sentence statement summarizing only the primary presenting concern, duration of symptoms, and the immediate trigger. Do NOT write a chronological history, list functional impacts, or repeat the HPI timeline. Keep it extremely brief, clinical, and focused.
+    - MANDATORY: Never output "None documented" here. If not explicit, derive it from the main focus of today's session.
   </field>
   <field name="clinical_formulation">
     3P model — three sentences:
     Sentence 1 (Predisposing): Write ONLY what was explicitly mentioned about background vulnerabilities.
-      If nothing mentioned, you MUST write exactly: "No historical predisposing factors reported."
-      NEVER assume, invent, or extrapolate any details regarding the client's past psychiatric, medical, developmental, or childhood history.
+      Keep it strictly to ONE brief sentence. If nothing: "No historical predisposing factors reported."
     Sentence 2 (Precipitating): Write the specific triggering stressor and its timeline.
-      Write it as: "The precipitating stressor appears to be [event] occurring [timeframe]."
-      Only write "No acute precipitating stressors reported." if the therapist described no life event and no identifiable onset.
-    Sentence 3 (Perpetuating): Write maintaining factors. If not mentioned: "No maintaining factors reported."
+      Keep it strictly to ONE brief sentence formatted as: "The precipitating stressor appears to be [event] occurring [timeframe]."
+    Sentence 3 (Perpetuating): Write maintaining factors. Keep it strictly to ONE brief sentence. If not mentioned: "No maintaining factors reported."
+    CRITICAL: Keep this summary extremely concise. Avoid repeating verbatim descriptions or details from the HPI or full 4Ps formulation.
   </field>
   <field name="progress_toward_goals">
     Write exactly: "Not applicable (Initial/Intake Session)"

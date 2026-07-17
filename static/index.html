@@ -2633,59 +2633,21 @@
                                 </div>
                             </div>
 
-                            <!-- HISTORY OF PRESENT ILLNESS (Carlat HPI) -->
-                            ${note.hpi_section ? `
-                            <div class="doc-section">
-                                <div class="doc-section-title" style="display:flex;align-items:center;gap:0.5rem;">
-                                    HISTORY OF PRESENT ILLNESS
-                                    <span style="font-size:10px;font-weight:600;background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;padding:2px 8px;border-radius:99px;letter-spacing:0.5px;">CARLAT HPI</span>
-                                </div>
-                                ${note.hpi_section.baseline_functioning && note.hpi_section.baseline_functioning.toLowerCase() !== 'not reported' && note.hpi_section.baseline_functioning.toLowerCase() !== 'not reported in this session.' ? `
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Baseline Functioning</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.baseline_functioning)}</div>
-                                </div>` : ''}
-                                ${note.hpi_section.symptom_onset && note.hpi_section.symptom_onset.toLowerCase() !== 'not reported' && note.hpi_section.symptom_onset.toLowerCase() !== 'not reported in this session.' ? `
-                                <div class="doc-field" style="margin-top:0.75rem;">
-                                    <div class="doc-field-label">Symptom Onset &amp; Timeline</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.symptom_onset)}</div>
-                                </div>` : ''}
-                                ${note.hpi_section.precipitating_event && note.hpi_section.precipitating_event.toLowerCase() !== 'not reported' && note.hpi_section.precipitating_event.toLowerCase() !== 'not reported in this session.' && note.hpi_section.precipitating_event.toLowerCase() !== 'no specific precipitating event identified in this session.' ? `
-                                <div class="doc-field" style="margin-top:0.75rem;">
-                                    <div class="doc-field-label">Precipitating Event</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.precipitating_event)}</div>
-                                </div>` : ''}
-                                ${note.hpi_section.symptom_course && note.hpi_section.symptom_course.toLowerCase() !== 'not reported' && note.hpi_section.symptom_course.toLowerCase() !== 'not reported in this session.' ? `
-                                <div class="doc-field" style="margin-top:0.75rem;">
-                                    <div class="doc-field-label">Course of Symptoms</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.symptom_course)}</div>
-                                </div>` : ''}
-                                ${note.hpi_section.functional_impact && note.hpi_section.functional_impact.toLowerCase() !== 'not reported' && note.hpi_section.functional_impact.toLowerCase() !== 'not reported in this session.' ? `
-                                <div class="doc-field" style="margin-top:0.75rem;">
-                                    <div class="doc-field-label">Functional Impact</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.functional_impact)}</div>
-                                </div>` : ''}
-                                ${note.hpi_section.why_now && note.hpi_section.why_now.toLowerCase() !== 'not reported' && note.hpi_section.why_now.toLowerCase() !== 'not reported in this session.' ? `
-                                <div class="doc-field" style="margin-top:0.75rem;">
-                                    <div class="doc-field-label">Reason for Seeking Help Now</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.why_now)}</div>
-                                </div>` : ''}
-                            </div>` : ''}
 
                             <!-- PAST HISTORY -->
                             <div class="doc-section">
                                 <div class="doc-section-title">PAST HISTORY</div>
                                 <div class="doc-field">
                                     <div class="doc-field-label">Psychiatric History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.psychiatric_history : 'Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization.')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.psychiatric_history : 'Not documented in this session.')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 0.75rem;">
                                     <div class="doc-field-label">Medical History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.medical_history : 'No significant medical history reported.')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.medical_history : 'Not documented in this session.')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 0.75rem;">
                                     <div class="doc-field-label">Family History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.family_history : 'No family mental health history disclosed in this session.')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.family_history : 'Not documented in this session.')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 0.75rem;">
                                     <div class="doc-field-label">Social &amp; Developmental History</div>

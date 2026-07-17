@@ -803,20 +803,20 @@ class FourPsFormulation(BaseModel):
 
 
 class PastHistorySchema(BaseModel):
-    psychiatric_history: str = "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
-    medical_history: str = "No significant medical history reported."
-    family_history: str = "No family mental health history disclosed in this session."
-    social_developmental_history: str = "Not reported"
-    substance_use_history: str = "Client denied any current or past substance use."
+    psychiatric_history: str = "Not documented"
+    medical_history: str = "Not documented"
+    family_history: str = "Not documented"
+    social_developmental_history: str = "Not documented"
+    substance_use_history: str = "Not documented"
 
     @classmethod
     def create_default(cls):
         return cls(
-            psychiatric_history="Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization.",
-            medical_history="No significant medical history reported.",
-            family_history="No family mental health history disclosed in this session.",
-            social_developmental_history="Not reported",
-            substance_use_history="Client denied any current or past substance use.",
+            psychiatric_history="Not documented",
+            medical_history="Not documented",
+            family_history="Not documented",
+            social_developmental_history="Not documented",
+            substance_use_history="Not documented",
         )
 
 
@@ -1747,20 +1747,23 @@ CLIENT PRESENTATION:
   thought_content: Apply R2.
   insight_and_judgement: Apply R9.
 
-PAST HISTORY FIELDS (past_history object — extractive, narrative format):
-  Write each field as a complete clinical narrative sentence. Do NOT write "Not documented".
-  - psychiatric_history: Begin "Client reported..." or "Client denied any prior..."
-      Document ALL mentioned therapy, psychiatric medication, hospitalisation, counselling.
-      If none mentioned: "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
-  - medical_history: Begin "Client reported..." or "No significant medical history reported."
-      Document ALL physical health conditions, ongoing medications, or relevant medical diagnoses.
-      If none mentioned: "No significant medical history reported."
-  - family_history: Document ANY family mental health or psychiatric history mentioned.
-      If none mentioned: "No family mental health history disclosed in this session."
-  - social_developmental_history: Document childhood, schooling, peer relationships, family upbringing, employment.
-      If none mentioned: "Not reported in this session."
-  - substance_use_history: Begin "Client reported..." or "Client denied..."
-      If none mentioned: "Client denied any current or past substance use."
+PAST HISTORY FIELDS (past_history object — extractive only):
+  Write each field as a complete clinical narrative sentence ONLY if the therapist or client explicitly discussed it.
+  If a topic was NOT mentioned in the dictation or follow-up answers, write exactly "Not documented".
+  CRITICAL: Do NOT write "Client denied..." unless the therapist explicitly stated the client denied it.
+  Do NOT invent denials. Do NOT assume absence of mention = denial.
+  - psychiatric_history: If mentioned, document ALL prior therapy, psychiatric medication, hospitalisations, counselling.
+      If explicitly denied: "Client denied any prior psychiatric treatment or therapy."
+      If NOT mentioned at all: "Not documented"
+  - medical_history: If mentioned, document ALL physical health conditions, medications, diagnoses.
+      If NOT mentioned: "Not documented"
+  - family_history: If mentioned, document family mental health or psychiatric history.
+      If NOT mentioned: "Not documented"
+  - social_developmental_history: If mentioned, document childhood, schooling, peer relationships, family upbringing.
+      If NOT mentioned: "Not documented"
+  - substance_use_history: If mentioned, document use or denial of alcohol, tobacco, substances.
+      If explicitly denied: "Client denied any current or past substance use."
+      If NOT mentioned: "Not documented"
 
 HISTORY OF PRESENT ILLNESS (hpi_section object — Carlat chronological narrative):
   Populate ALL six fields. Be extractive — only document what is stated in the dictation.
@@ -3032,43 +3035,37 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
         note.client_presentation.significant_themes = cleaned_themes
 
     if note.past_history:
-        # Default narrative phrases that are acceptable — do NOT reset them
-        PSYCH_DEFAULT = "client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
-        MED_DEFAULT   = "no significant medical history reported."
-        FAM_DEFAULT   = "no family mental health history disclosed in this session."
-        SUB_DEFAULT   = "client denied any current or past substance use."
-
         # Check psychiatric history
         psych_val_lower = note.past_history.psychiatric_history.lower().strip()
-        if psych_val_lower not in ("not documented", PSYCH_DEFAULT):
+        if psych_val_lower != "not documented":
             psych_reqs = ["past therapy", "previous therapy", "psychiatric history", "prior treatment", "medication", "hospital", "psychiatrist", "counseling", "counselor", "therapist", "treatment"]
             if not any(req in raw_inputs for req in psych_reqs):
-                logger.warning("Detected hallucinated psychiatric_history. Resetting to narrative default.")
-                note.past_history.psychiatric_history = "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
+                logger.warning("Detected hallucinated psychiatric_history. Resetting to default.")
+                note.past_history.psychiatric_history = "Not documented"
 
         # Check medical history
         med_val_lower = note.past_history.medical_history.lower().strip()
-        if med_val_lower not in ("not documented", MED_DEFAULT):
+        if med_val_lower != "not documented":
             med_reqs = ["medical history", "hospital", "illness", "surgery", "disease", "medication", "doctor", "physical", "health", "somatic", "chronic"]
             if not any(req in raw_inputs for req in med_reqs):
-                logger.warning("Detected hallucinated medical_history. Resetting to narrative default.")
-                note.past_history.medical_history = "No significant medical history reported."
+                logger.warning("Detected hallucinated medical_history. Resetting to default.")
+                note.past_history.medical_history = "Not documented"
 
         # Check family history
         fam_val_lower = note.past_history.family_history.lower().strip()
-        if fam_val_lower not in ("not documented", FAM_DEFAULT):
+        if fam_val_lower != "not documented":
             fam_reqs = ["family", "parent", "mother", "father", "brother", "sister", "sibling", "uncle", "aunt", "genetic", "inherit", "home", "relative"]
             if not any(req in raw_inputs for req in fam_reqs):
-                logger.warning("Detected hallucinated family_history. Resetting to narrative default.")
-                note.past_history.family_history = "No family mental health history disclosed in this session."
+                logger.warning("Detected hallucinated family_history. Resetting to default.")
+                note.past_history.family_history = "Not documented"
 
         # Check substance use history
         sub_val_lower = note.past_history.substance_use_history.lower().strip()
-        if sub_val_lower not in ("not documented", SUB_DEFAULT):
+        if sub_val_lower != "not documented":
             sub_reqs = ["substance", "alcohol", "drug", "smoke", "drink", "beer", "wine", "marijuana", "weed", "nicotine", "cigarette", "tobacco", "use", "abuse", "addiction"]
             if not any(req in raw_inputs for req in sub_reqs):
-                logger.warning("Detected hallucinated substance_use_history. Resetting to narrative default.")
-                note.past_history.substance_use_history = "Client denied any current or past substance use."
+                logger.warning("Detected hallucinated substance_use_history. Resetting to default.")
+                note.past_history.substance_use_history = "Not documented"
         
     return note
 
@@ -3443,22 +3440,25 @@ def _build_xml_system_instruction(session_category: str) -> str:
 </client_presentation_rules>
 
 <past_history_rules>
-  Write each past_history field as a complete narrative clinical sentence. Never output "Not documented".
-  <field name="psychiatric_history">Begin "Client reported..." or "Client denied any prior..."
-    Document ALL mentioned therapy, psychiatric medication, hospitalisation, counselling.
-    Default if none mentioned: "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
+  Write each past_history field as a complete narrative clinical sentence ONLY when the therapist or client explicitly discussed it.
+  CRITICAL: If a topic was NOT mentioned in the dictation or follow-up answers, output exactly "Not documented" for that field.
+  Do NOT write "Client denied..." unless the therapist explicitly stated the client denied it. Never fabricate denials.
+  <field name="psychiatric_history">If mentioned: document all prior therapy, medication, hospitalisation.
+    If explicitly denied by client: "Client denied any prior psychiatric treatment or therapy."
+    If NOT mentioned at all: "Not documented"
   </field>
-  <field name="medical_history">Document all physical health conditions, ongoing medications, relevant medical diagnoses.
-    Default if none mentioned: "No significant medical history reported."
+  <field name="medical_history">If mentioned: document all physical health conditions, medications, diagnoses.
+    If NOT mentioned: "Not documented"
   </field>
-  <field name="family_history">Document any family mental health or psychiatric history mentioned.
-    Default if none mentioned: "No family mental health history disclosed in this session."
+  <field name="family_history">If mentioned: document family mental health or psychiatric history.
+    If NOT mentioned: "Not documented"
   </field>
-  <field name="social_developmental_history">Document childhood, schooling, peer relationships, family upbringing, employment.
-    Default if none mentioned: "Not reported in this session."
+  <field name="social_developmental_history">If mentioned: document childhood, schooling, peer relationships, family upbringing, employment.
+    If NOT mentioned: "Not documented"
   </field>
-  <field name="substance_use_history">Begin "Client reported..." or "Client denied any..."
-    Default if none mentioned: "Client denied any current or past substance use."
+  <field name="substance_use_history">If mentioned: document use or denial of alcohol, tobacco, substances.
+    If explicitly denied: "Client denied any current or past substance use."
+    If NOT mentioned: "Not documented"
   </field>
 </past_history_rules>
 

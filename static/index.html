@@ -2640,6 +2640,11 @@
                             <!-- HISTORY OF PRESENT ILLNESS -->
                             <div class="doc-section">
                                 <div class="doc-section-title">HISTORY OF PRESENT ILLNESS</div>
+                                ${note.hpi_section && note.hpi_section.history_of_present_illness && !['not reported','not reported in this session.'].includes(note.hpi_section.history_of_present_illness.toLowerCase().trim()) ? `
+                                <div class="doc-field">
+                                    <div class="doc-field-value" style="white-space: pre-wrap; line-height: 1.5; text-align: justify;">${escapeHtml(note.hpi_section.history_of_present_illness)}</div>
+                                </div>` : `
+                                <!-- Legacy fallback -->
                                 ${note.hpi_section && note.hpi_section.baseline_functioning && !['not reported','not reported in this session.'].includes(note.hpi_section.baseline_functioning.toLowerCase().trim()) ? `
                                 <div class="doc-field">
                                     <div class="doc-field-label">Baseline Functioning</div>
@@ -2665,6 +2670,7 @@
                                     <div class="doc-field-label">Reason for Seeking Help Now</div>
                                     <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.why_now && !['not reported','not reported in this session.'].includes(note.hpi_section.why_now.toLowerCase().trim()) ? note.hpi_section.why_now : 'Not documented in this session')}</div>
                                 </div>
+                                `}
                             </div>
 
                             <!-- PAST HISTORY -->
@@ -2820,10 +2826,6 @@
                                 <div class="doc-field" style="margin-top: 1rem;">
                                     <div class="doc-field-label">Reason</div>
                                     <div class="doc-field-value">${escapeHtml(ca.icd11_confidence_reason)}</div>
-                                </div>
-                                <div class="doc-field" style="margin-top: 1rem;">
-                                    <div class="doc-field-label">Clinical Formulation</div>
-                                    <div class="doc-field-value">${escapeHtml(ca.clinical_formulation)}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 1rem;">
                                     <div class="doc-field-label">Differential Diagnoses</div>

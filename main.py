@@ -3337,71 +3337,15 @@ def _build_xml_system_instruction(session_category: str) -> str:
 
 <hpi_section_rules>
   Carlat HPI — chronological narrative. Extract from ALL input sources: primary dictation, scribble notes, AND follow-up answers.
-  Follow-up answers about onset, progression, triggers, impact, and why-now MUST be mapped into the corresponding hpi_section fields.
-  Never leave a field at its default if the information exists anywhere in the input.
-
-  NARRATIVE DEPTH MANDATE: Each HPI field MUST be written as a detailed clinical paragraph of 2-4 complete sentences. Never write a one-line template fill. A single sentence like "Symptoms first emerged 3 months ago" is NOT acceptable. Capture ALL sub-elements listed for each field.
-
-  <field name="symptom_onset">
-    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
-    — Approximate timeframe when symptoms first appeared (e.g. "approximately three months prior to this presentation")
-    — Whether onset was gradual (progressive) or acute (sudden)
-    — What the initial symptoms felt like or how the client first noticed them
-    — Any earlier warning signs or subclinical symptoms that preceded the full picture
-    — Relationship of onset to the client's life context at that time (e.g. academic cycle, personal events)
-    Look in: follow-up answers about "when did the client first start feeling this way", onset timing, or "how long has this been going on"
-    Default ONLY if completely absent from ALL sources: "Symptom onset was not reported in this session."
-    EXAMPLE of required detail level: "Client reported that symptoms of anxiety and academic distress first emerged approximately three months prior to the current presentation, coinciding with the commencement of the second semester at IIT Roorkee. Onset was described as gradual, with initial symptoms of sleep difficulty and persistent worry preceding the more impairing concentration difficulties and avoidance behaviours that developed over subsequent weeks. Client did not report any similar difficulties prior to joining the institute."
-  </field>
-
-  <field name="precipitating_event">
-    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
-    — The specific life event, stressor, or change that triggered or coincided with onset
-    — Timing of the event relative to symptom onset
-    — Client's perceived connection between the event and their current difficulties
-    — Any secondary stressors that compounded the primary precipitant
-    Apply LIFE-EVENT RECOGNITION: any significant life event (exam failure, poor grade, family pressure, loss, relationship breakdown, major transition) counts as a precipitant even if the therapist did not explicitly call it a "trigger".
-    Look in: follow-up answers about "was there something specific happening" or "what triggered it" or "what made things worse"
-    Default ONLY if completely absent: "No specific precipitating event identified in this session."
-    EXAMPLE: "Symptom onset coincided with a poor performance on the client's first internal assessment, which the client described as a significant blow to their academic self-concept. This was compounded by subsequent parental pressure regarding placement opportunities, which the client reported intensifying their sense of failure and inadequacy. The client identified these combined academic and familial stressors as the primary drivers of their current presentation."
-  </field>
-
-  <field name="symptom_course">
-    REQUIRED NARRATIVE: Write 2-4 sentences focusing strictly on the PATTERN, FREQUENCY, and TRAJECTORY of the symptoms since onset (e.g., progressive worsening, fluctuating severity, episodic spikes).
-    - CRITICAL NON-REDUNDANCY RULE: Do NOT list or describe individual symptoms (like concentration loss, sleep, or social withdrawal) in detail again here. Focus purely on the macro-evolution of the clinical picture (e.g. progressive deterioration, stable but severe, periods of subclinical worry).
-    Look in: follow-up answers about "how have things been going since", "how have symptoms progressed", or "has it gotten better or worse"
-    Default ONLY if completely absent: "Symptom course was not reported in this session."
-    EXAMPLE: "Since onset, the client's difficulties have followed a progressive course, with overall symptom severity steadily increasing over the three months leading up to this presentation. The client reported no periods of temporary improvement or remission during this timeframe, describing a continuous decline in coping capacity as the academic term advanced. The presentation was described as reaching its peak impairment immediately prior to the current session."
-  </field>
-
-  <field name="functional_impact">
-    REQUIRED NARRATIVE: Write 2-4 sentences describing the direct IMPAIRMENT and CONCRETE CONSEQUENCES of the symptoms on the client's daily life.
-    - CRITICAL NON-REDUNDANCY RULE: Focus purely on functional outcomes (e.g. missed deadlines, lecture absenteeism, social avoidance behaviors, inability to sleep, or changes in eating routines). Do NOT list internal symptoms (e.g., do not repeat "client has concentration difficulty" or "client experiences anxiety" unless directly describing a functional breakdown).
-    Look in: follow-up answers about "how are these difficulties affecting daily life" or specific domain impacts
-    Default ONLY if completely absent: "Functional impact was not reported in this session."
-    EXAMPLE: "Client reports significant functional impairment across multiple domains. Academically, the client missed two major assignment deadlines in the preceding fortnight and reports markedly reduced study productivity. Daily routines are substantially disrupted, including a breakdown in regular sleep cycles with delayed onset and frequent nocturnal awakenings. Socially, the client avoids group study sessions and peer interactions in the hostel."
-  </field>
-
-  <field name="why_now">
-    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
-    — The specific trigger or decision point that led the client to seek help at this moment
-    — Whether help-seeking was self-initiated or prompted by someone else
-    — What threshold was crossed that made action necessary (missing deadlines, crisis point, significant relationship impact)
-    — Any barriers to earlier help-seeking that were mentioned
-    Look in: follow-up answers about "what led the client to seek help at this point" or "why now and not earlier"
-    Default ONLY if completely absent: "Reason for help-seeking at this time was not reported in this session."
-    EXAMPLE: "Client sought help at this time following two missed assignment deadlines in the week preceding this presentation, which the client identified as a critical threshold prompting action. Help-seeking was also facilitated by a classmate who observed the client's distress and encouraged them to contact the institute counselling service. Client acknowledged that they had been aware of their difficulties for several months but had hoped the symptoms would resolve independently."
-  </field>
-
-  <field name="baseline_functioning">
-    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
-    — How the client was functioning academically before the current episode
-    — Social functioning and peer relationships prior to current difficulties
-    — Mood, energy, and general wellbeing prior to onset
-    — Any relevant achievements, activities, or strengths that characterised the client's pre-morbid functioning
-    Look in: any mention of how the client was before symptoms, earlier life, or what was different before
-    Default ONLY if completely absent: "Baseline functioning prior to current episode was not reported in this session."
-    EXAMPLE: "Prior to the onset of current difficulties, the client reported functioning adequately in their academic programme and maintaining a stable, if modest, social life within the school environment. Client described having been socially active during school years, with a consistent peer group and no significant history of mood or anxiety difficulties. Energy levels, sleep, and motivation were reported as unremarkable prior to the current semester."
+  Follow-up answers about onset, progression, triggers, impact, and why-now MUST be integrated.
+  
+  <field name="history_of_present_illness">
+    REQUIRED NARRATIVE: Write a single, rich, cohesive clinical narrative paragraph (4-8 sentences) detailing the history of the present illness.
+    - Grounding details: You MUST explicitly include the client's academic context (specific university/college name, year/semester of study, and engineering branch/major if mentioned).
+    - Chronology: Walk through the timeline from baseline functioning, symptom onset (approximate timeline and gradual/acute nature), the specific precipitating event/trigger, symptom course (trajectory of worsening/fluctuations), functional impact (e.g., missed deadlines, social isolation, sleep disruption), and the threshold crossed that led to help-seeking now.
+    - Flow: Do NOT split this into separate bullet points or sections. It must be a single, flowing clinical paragraph.
+    - Default if completely absent: "History of present illness not reported in this session."
+    - EXAMPLE: "Client is a first-year engineering student (second semester) at IIT Roorkee who presents with significant academic pressure and anxiety that began approximately three months ago. The onset was gradual, coinciding with the start of the semester, and was acutely triggered by a poor grade on his first internal assessment. This stressor was compounded by intense parental expectations regarding placement outcomes, challenging his academically-oriented self-concept. Since then, his symptoms have followed a progressive course, with initial worry expanding into concentration loss, sleep initiation/maintenance disruption, and academic avoidance. He has withdrawn socially in his hostel, and voluntarily sought counseling after crossing a critical threshold by missing two major assignment deadlines last week."
   </field>
 </hpi_section_rules>
 

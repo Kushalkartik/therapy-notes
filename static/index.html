@@ -2503,278 +2503,542 @@
 
                 let themesHtml = cp.significant_themes && cp.significant_themes.length > 0 ? cp.significant_themes.map(t => `<li>${escapeHtml(t)}</li>`).join('') : '';
 
-                container.innerHTML = `
-                    <div class="clinical-document">
-                        <div class="doc-header">
-                            <div class="doc-title-row">
-                                <div>
-                                    <div class="doc-org">THERAPYNOTES AI</div>
-                                    <div class="doc-title">Clinical ${isIntake ? 'Intake' : 'Progress'} Note</div>
-                                    <div class="doc-meta">Generated: ${escapeHtml(state.generationTimestamp)}</div>
+                if (isIntake) {
+                    container.innerHTML = `
+                        <!-- CARD 1: CLIENT HISTORY NOTE -->
+                        <div class="clinical-document" style="margin-bottom: 2.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-card); padding: 2rem;">
+                            <div class="doc-header">
+                                <div class="doc-title-row">
+                                    <div>
+                                        <div class="doc-org">THERAPYNOTES AI</div>
+                                        <div class="doc-title">Client History Note</div>
+                                        <div class="doc-meta">Generated: ${escapeHtml(state.generationTimestamp)}</div>
+                                    </div>
+                                    <div class="no-print" style="display: flex; gap: 0.5rem;">
+                                        <button onclick="copyHistoryTextToClipboard()" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 12px;">Copy History</button>
+                                    </div>
                                 </div>
-                                <div class="no-print" style="display: flex; gap: 0.5rem;">
-                                    <button onclick="window.print()" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 12px;">Print</button>
-                                    <button onclick="copyEmrTextToClipboard()" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 12px;">Copy</button>
+                            </div>
+
+                            <!-- SESSION INFORMATION -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">SESSION INFORMATION</div>
+                                <div class="doc-field-grid">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Type</div>
+                                        <div class="doc-field-value">${escapeHtml(note.session_metadata.session_type)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Standard</div>
+                                        <div class="doc-field-value">${escapeHtml(note.session_metadata.documentation_standard)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Category</div>
+                                        <div class="doc-field-value">${escapeHtml(note.session_metadata.session_category)}</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- PAST HISTORY -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">PAST HISTORY</div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Psychiatric History</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.psychiatric_history : 'Not documented')}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 0.75rem;">
+                                    <div class="doc-field-label">Medical History</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.medical_history : 'Not documented')}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 0.75rem;">
+                                    <div class="doc-field-label">Family History</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.family_history : 'Not documented')}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 0.75rem;">
+                                    <div class="doc-field-label">Social &amp; Developmental History</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.social_developmental_history : 'Not documented')}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 0.75rem;">
+                                    <div class="doc-field-label">Substance Use History</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.substance_use_history : 'Not documented')}</div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- SESSION INFORMATION -->
-                        <div class="doc-section">
-                            <div class="doc-section-title">SESSION INFORMATION</div>
-                            <div class="doc-field-grid">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Type</div>
-                                    <div class="doc-field-value">${escapeHtml(note.session_metadata.session_type)}</div>
+                        <!-- CARD 2: CLINICAL & MSE NOTE -->
+                        <div class="clinical-document" style="box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-card); padding: 2rem;">
+                            <div class="doc-header">
+                                <div class="doc-title-row">
+                                    <div>
+                                        <div class="doc-org">THERAPYNOTES AI</div>
+                                        <div class="doc-title">Clinical &amp; MSE Note</div>
+                                        <div class="doc-meta">Generated: ${escapeHtml(state.generationTimestamp)}</div>
+                                    </div>
+                                    <div class="no-print" style="display: flex; gap: 0.5rem;">
+                                        <button onclick="window.print()" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 12px;">Print All</button>
+                                        <button onclick="copyMseTextToClipboard()" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 12px;">Copy Note</button>
+                                    </div>
                                 </div>
+                            </div>
+
+                            <!-- CLIENT PRESENTATION -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">CLIENT PRESENTATION &amp; MSE</div>
                                 <div class="doc-field">
-                                    <div class="doc-field-label">Standard</div>
-                                    <div class="doc-field-value">${escapeHtml(note.session_metadata.documentation_standard)}</div>
+                                    <div class="doc-field-label">Chief Concern</div>
+                                    <div class="doc-field-value">${escapeHtml(cp.chief_concern)}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Appearance &amp; Grooming</div>
+                                        ${renderFieldWithProvisional('client_presentation.appearance', cp.appearance, 'Appearance and grooming not assessed in this session.')}
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Behaviour &amp; Speech</div>
+                                        <div class="doc-field-value">${escapeHtml(cp.behaviour_and_speech)}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Mood</div>
+                                        <div class="doc-field-value">${escapeHtml(cp.mood)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Affect</div>
+                                        ${renderFieldWithProvisional('client_presentation.affect', cp.affect, 'Affect was observed to be not assessed in this session.')}
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Thought Process</div>
+                                        ${renderFieldWithProvisional('client_presentation.thought_process', cp.thought_process, 'Thought process not assessed in this session.')}
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Thought Content</div>
+                                        <div class="doc-field-value">${escapeHtml(cp.thought_content)}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Perceptions</div>
+                                        ${renderFieldWithProvisional('client_presentation.perceptions', cp.perceptions, 'Perceptual abnormalities not reported in this session.')}
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Cognition &amp; Orientation</div>
+                                        ${renderFieldWithProvisional('client_presentation.cognition_orientation', cp.cognition_orientation, 'Cognitive orientation not assessed in this session.')}
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Insight &amp; Judgement</div>
+                                    ${renderFieldWithProvisional('client_presentation.insight_and_judgement', cp.insight_and_judgement, 'Insight and judgement not assessed in this session.')}
+                                </div>
+                                ${themesHtml ? `
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Significant Themes</div>
+                                    <div class="doc-field-value">
+                                        <ul class="doc-list">${themesHtml}</ul>
+                                    </div>
+                                </div>` : ''}
+                            </div>
+
+                            <!-- CLINICAL ASSESSMENT -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">CLINICAL ASSESSMENT</div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Working Diagnosis</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.working_diagnosis)}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">ICD-11 Code</div>
+                                        <div class="doc-field-value">${escapeHtml(ca.icd11_code)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Confidence</div>
+                                        <div class="doc-field-value">${confidenceBadge}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Reason</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.icd11_confidence_reason)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Clinical Formulation</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.clinical_formulation)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Differential Diagnoses</div>
+                                    <div class="doc-field-value">
+                                        <ul class="doc-list" style="list-style: none; padding-left: 0;">${diffHtml}</ul>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Progress Toward Goals</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.progress_toward_goals)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Response to Intervention</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.response_to_intervention)}</div>
+                                </div>
+                            </div>
+
+                            <!-- INTERVENTIONS -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">INTERVENTIONS</div>
+                                <div class="doc-field-grid">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Modality</div>
+                                        <div class="doc-field-value">${escapeHtml(il.primary_modality)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Client Engagement</div>
+                                        <div class="doc-field-value">${escapeHtml(il.client_engagement_level)}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Techniques</div>
+                                    <div class="doc-field-value">${escapeHtml(il.specific_techniques.join(', '))}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Session Structure</div>
+                                    ${renderFieldWithProvisional('intervention_log.session_structure', il.session_structure, 'None documented.')}
+                                </div>
+                            </div>
+
+                            <!-- TREATMENT PLAN -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">TREATMENT PLAN</div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Between-Session Tasks</div>
+                                    <div class="doc-field-value">${escapeHtml(pl.between_session_tasks)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Next Session Focus</div>
+                                    <div class="doc-field-value">${escapeHtml(pl.next_session_focus)}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Next Appointment</div>
+                                        <div class="doc-field-value">${escapeHtml(getNextAppointmentText(pl.next_appointment))}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Skills to Practise</div>
+                                        <div class="doc-field-value">${escapeHtml(pl.skills_to_practise.join(', '))}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Referrals</div>
+                                    <div class="doc-field-value">${escapeHtml(getReferralsText(pl.referrals))}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Safety Plan</div>
+                                    <div class="doc-field-value">${escapeHtml(pl.safety_plan)}</div>
+                                </div>
+                            </div>
+
+                            <!-- RISK ASSESSMENT (Detailed) -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">
+                                    <span>RISK ASSESSMENT DETAILS</span>
+                                    <span>${riskBadge}</span>
+                                </div>
+                                <div class="doc-field-grid">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Suicidal Ideation Status</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.suicidal_ideation_status || 'Absent')}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Self-Harm Status</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.self_harm_status || 'Absent')}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Harm to Others Status</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.harm_to_others_status || 'Absent')}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Lethality Assessment</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.lethality_assessment || 'Low Lethality')}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Protective Factors</div>
+                                        <div class="doc-field-value">${escapeHtml(getProtectiveFactorsText(ra.protective_factors))}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Clinical Risk Reasoning</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.clinical_reasoning || 'Risk assessment reasoning not specified.')}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Safety Plan Details</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.safety_plan_details || 'Not required based on risk assessment')}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Safety Plan Discussed</div>
+                                        <div class="doc-field-value">${ra.safety_plan_discussed ? 'Yes' : 'No'}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Crisis Resources Provided</div>
+                                        <div class="doc-field-value">${ra.crisis_resources_provided ? 'Yes' : 'No'}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Crisis Helpline Shared</div>
+                                        <div class="doc-field-value">${ra.crisis_helpline_shared ? 'Yes' : 'No'}</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+                    `;
+                } else {
+                    container.innerHTML = `
+                        <div class="clinical-document" style="box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-card); padding: 2rem;">
+                            <div class="doc-header">
+                                <div class="doc-title-row">
+                                    <div>
+                                        <div class="doc-org">THERAPYNOTES AI</div>
+                                        <div class="doc-title">Clinical Progress Note</div>
+                                        <div class="doc-meta">Generated: ${escapeHtml(state.generationTimestamp)}</div>
+                                    </div>
+                                    <div class="no-print" style="display: flex; gap: 0.5rem;">
+                                        <button onclick="window.print()" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 12px;">Print</button>
+                                        <button onclick="copyEmrTextToClipboard()" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 12px;">Copy</button>
+                                    </div>
+                                </div>
+                            </div>
 
-                        <!-- PAST HISTORY (Intake Only) -->
-                        ${isIntake && hist ? `
-                        <div class="doc-section">
-                            <div class="doc-section-title">PAST HISTORY</div>
-                            <div class="doc-field">
-                                <div class="doc-field-label">Psychiatric History</div>
-                                <div class="doc-field-value">${escapeHtml(hist.psychiatric_history)}</div>
+                            <!-- SESSION INFORMATION -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">SESSION INFORMATION</div>
+                                <div class="doc-field-grid">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Type</div>
+                                        <div class="doc-field-value">${escapeHtml(note.session_metadata.session_type)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Standard</div>
+                                        <div class="doc-field-value">${escapeHtml(note.session_metadata.documentation_standard)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Category</div>
+                                        <div class="doc-field-value">${escapeHtml(note.session_metadata.session_category)}</div>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="doc-field" style="margin-top: 0.75rem;">
-                                <div class="doc-field-label">Medical History</div>
-                                <div class="doc-field-value">${escapeHtml(hist.medical_history)}</div>
+
+                            <!-- CLIENT PRESENTATION -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">CLIENT PRESENTATION &amp; MSE</div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Chief Concern</div>
+                                    <div class="doc-field-value">${escapeHtml(cp.chief_concern)}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Appearance &amp; Grooming</div>
+                                        ${renderFieldWithProvisional('client_presentation.appearance', cp.appearance, 'Appearance and grooming not assessed in this session.')}
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Behaviour &amp; Speech</div>
+                                        <div class="doc-field-value">${escapeHtml(cp.behaviour_and_speech)}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Mood</div>
+                                        <div class="doc-field-value">${escapeHtml(cp.mood)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Affect</div>
+                                        ${renderFieldWithProvisional('client_presentation.affect', cp.affect, 'Affect was observed to be not assessed in this session.')}
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Thought Process</div>
+                                        ${renderFieldWithProvisional('client_presentation.thought_process', cp.thought_process, 'Thought process not assessed in this session.')}
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Thought Content</div>
+                                        <div class="doc-field-value">${escapeHtml(cp.thought_content)}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Perceptions</div>
+                                        ${renderFieldWithProvisional('client_presentation.perceptions', cp.perceptions, 'Perceptual abnormalities not reported in this session.')}
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Cognition &amp; Orientation</div>
+                                        ${renderFieldWithProvisional('client_presentation.cognition_orientation', cp.cognition_orientation, 'Cognitive orientation not assessed in this session.')}
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Insight &amp; Judgement</div>
+                                    ${renderFieldWithProvisional('client_presentation.insight_and_judgement', cp.insight_and_judgement, 'Insight and judgement not assessed in this session.')}
+                                </div>
+                                ${themesHtml ? `
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Significant Themes</div>
+                                    <div class="doc-field-value">
+                                        <ul class="doc-list">${themesHtml}</ul>
+                                    </div>
+                                </div>` : ''}
                             </div>
-                            <div class="doc-field" style="margin-top: 0.75rem;">
-                                <div class="doc-field-label">Family History</div>
-                                <div class="doc-field-value">${escapeHtml(hist.family_history)}</div>
+
+                            <!-- CLINICAL ASSESSMENT -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">CLINICAL ASSESSMENT</div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Working Diagnosis</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.working_diagnosis)}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">ICD-11 Code</div>
+                                        <div class="doc-field-value">${escapeHtml(ca.icd11_code)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Confidence</div>
+                                        <div class="doc-field-value">${confidenceBadge}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Reason</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.icd11_confidence_reason)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Clinical Formulation</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.clinical_formulation)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Differential Diagnoses</div>
+                                    <div class="doc-field-value">
+                                        <ul class="doc-list" style="list-style: none; padding-left: 0;">${diffHtml}</ul>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Progress Toward Goals</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.progress_toward_goals)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Response to Intervention</div>
+                                    <div class="doc-field-value">${escapeHtml(ca.response_to_intervention)}</div>
+                                </div>
                             </div>
-                            <div class="doc-field" style="margin-top: 0.75rem;">
-                                <div class="doc-field-label">Social &amp; Developmental History</div>
-                                <div class="doc-field-value">${escapeHtml(hist.social_developmental_history)}</div>
+
+                            <!-- INTERVENTIONS -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">INTERVENTIONS</div>
+                                <div class="doc-field-grid">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Modality</div>
+                                        <div class="doc-field-value">${escapeHtml(il.primary_modality)}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Client Engagement</div>
+                                        <div class="doc-field-value">${escapeHtml(il.client_engagement_level)}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Techniques</div>
+                                    <div class="doc-field-value">${escapeHtml(il.specific_techniques.join(', '))}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Session Structure</div>
+                                    ${renderFieldWithProvisional('intervention_log.session_structure', il.session_structure, 'None documented.')}
+                                </div>
                             </div>
-                            <div class="doc-field" style="margin-top: 0.75rem;">
-                                <div class="doc-field-label">Substance Use History</div>
-                                <div class="doc-field-value">${escapeHtml(hist.substance_use_history)}</div>
+
+                            <!-- TREATMENT PLAN -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">TREATMENT PLAN</div>
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Between-Session Tasks</div>
+                                    <div class="doc-field-value">${escapeHtml(pl.between_session_tasks)}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Next Session Focus</div>
+                                    <div class="doc-field-value">${escapeHtml(pl.next_session_focus)}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Next Appointment</div>
+                                        <div class="doc-field-value">${escapeHtml(getNextAppointmentText(pl.next_appointment))}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Skills to Practise</div>
+                                        <div class="doc-field-value">${escapeHtml(pl.skills_to_practise.join(', '))}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Referrals</div>
+                                    <div class="doc-field-value">${escapeHtml(getReferralsText(pl.referrals))}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Safety Plan</div>
+                                    <div class="doc-field-value">${escapeHtml(pl.safety_plan)}</div>
+                                </div>
+                            </div>
+
+                            <!-- RISK ASSESSMENT (Detailed) -->
+                            <div class="doc-section">
+                                <div class="doc-section-title">
+                                    <span>RISK ASSESSMENT DETAILS</span>
+                                    <span>${riskBadge}</span>
+                                </div>
+                                <div class="doc-field-grid">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Suicidal Ideation Status</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.suicidal_ideation_status || 'Absent')}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Self-Harm Status</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.self_harm_status || 'Absent')}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Harm to Others Status</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.harm_to_others_status || 'Absent')}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Lethality Assessment</div>
+                                        <div class="doc-field-value">${escapeHtml(ra.lethality_assessment || 'Low Lethality')}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Protective Factors</div>
+                                        <div class="doc-field-value">${escapeHtml(getProtectiveFactorsText(ra.protective_factors))}</div>
+                                    </div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Clinical Risk Reasoning</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.clinical_reasoning || 'Risk assessment reasoning not specified.')}</div>
+                                </div>
+                                <div class="doc-field" style="margin-top: 1rem;">
+                                    <div class="doc-field-label">Safety Plan Details</div>
+                                    <div class="doc-field-value">${escapeHtml(ra.safety_plan_details || 'Not required based on risk assessment')}</div>
+                                </div>
+                                <div class="doc-field-grid" style="margin-top: 1rem;">
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Safety Plan Discussed</div>
+                                        <div class="doc-field-value">${ra.safety_plan_discussed ? 'Yes' : 'No'}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Crisis Resources Provided</div>
+                                        <div class="doc-field-value">${ra.crisis_resources_provided ? 'Yes' : 'No'}</div>
+                                    </div>
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Crisis Helpline Shared</div>
+                                        <div class="doc-field-value">${ra.crisis_helpline_shared ? 'Yes' : 'No'}</div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        ` : ''}
-
-                        <!-- CLIENT PRESENTATION -->
-                        <div class="doc-section">
-                            <div class="doc-section-title">CLIENT PRESENTATION &amp; MSE</div>
-                            <div class="doc-field">
-                                <div class="doc-field-label">Chief Concern</div>
-                                <div class="doc-field-value">${escapeHtml(cp.chief_concern)}</div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Appearance &amp; Grooming</div>
-                                    ${renderFieldWithProvisional('client_presentation.appearance', cp.appearance, 'Appearance and grooming not assessed in this session.')}
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Behaviour &amp; Speech</div>
-                                    <div class="doc-field-value">${escapeHtml(cp.behaviour_and_speech)}</div>
-                                </div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Mood</div>
-                                    <div class="doc-field-value">${escapeHtml(cp.mood)}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Affect</div>
-                                    ${renderFieldWithProvisional('client_presentation.affect', cp.affect, 'Affect was observed to be not assessed in this session.')}
-                                </div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Thought Process</div>
-                                    ${renderFieldWithProvisional('client_presentation.thought_process', cp.thought_process, 'Thought process not assessed in this session.')}
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Thought Content</div>
-                                    <div class="doc-field-value">${escapeHtml(cp.thought_content)}</div>
-                                </div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Perceptions</div>
-                                    ${renderFieldWithProvisional('client_presentation.perceptions', cp.perceptions, 'Perceptual abnormalities not reported in this session.')}
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Cognition &amp; Orientation</div>
-                                    ${renderFieldWithProvisional('client_presentation.cognition_orientation', cp.cognition_orientation, 'Cognitive orientation not assessed in this session.')}
-                                </div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Insight &amp; Judgement</div>
-                                ${renderFieldWithProvisional('client_presentation.insight_and_judgement', cp.insight_and_judgement, 'Insight and judgement not assessed in this session.')}
-                            </div>
-                            ${themesHtml ? `
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Significant Themes</div>
-                                <div class="doc-field-value">
-                                    <ul class="doc-list">${themesHtml}</ul>
-                                </div>
-                            </div>` : ''}
-                        </div>
-
-                        <!-- CLINICAL ASSESSMENT -->
-                        <div class="doc-section">
-                            <div class="doc-section-title">CLINICAL ASSESSMENT</div>
-                            <div class="doc-field">
-                                <div class="doc-field-label">Working Diagnosis</div>
-                                <div class="doc-field-value">${escapeHtml(ca.working_diagnosis)}</div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">ICD-11 Code</div>
-                                    <div class="doc-field-value">${escapeHtml(ca.icd11_code)}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Confidence</div>
-                                    <div class="doc-field-value">${confidenceBadge}</div>
-                                </div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Reason</div>
-                                <div class="doc-field-value">${escapeHtml(ca.icd11_confidence_reason)}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Clinical Formulation</div>
-                                <div class="doc-field-value">${escapeHtml(ca.clinical_formulation)}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Differential Diagnoses</div>
-                                <div class="doc-field-value">
-                                    <ul class="doc-list" style="list-style: none; padding-left: 0;">${diffHtml}</ul>
-                                </div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Progress Toward Goals</div>
-                                <div class="doc-field-value">${escapeHtml(ca.progress_toward_goals)}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Response to Intervention</div>
-                                <div class="doc-field-value">${escapeHtml(ca.response_to_intervention)}</div>
-                            </div>
-                        </div>
-
-                        <!-- INTERVENTIONS -->
-                        <div class="doc-section">
-                            <div class="doc-section-title">INTERVENTIONS</div>
-                            <div class="doc-field-grid">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Modality</div>
-                                    <div class="doc-field-value">${escapeHtml(il.primary_modality)}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Client Engagement</div>
-                                    <div class="doc-field-value">${escapeHtml(il.client_engagement_level)}</div>
-                                </div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Techniques</div>
-                                <div class="doc-field-value">${escapeHtml(il.specific_techniques.join(', '))}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Session Structure</div>
-                                ${renderFieldWithProvisional('intervention_log.session_structure', il.session_structure, 'None documented.')}
-                            </div>
-                        </div>
-
-                        <!-- TREATMENT PLAN -->
-                        <div class="doc-section">
-                            <div class="doc-section-title">TREATMENT PLAN</div>
-                            <div class="doc-field">
-                                <div class="doc-field-label">Between-Session Tasks</div>
-                                <div class="doc-field-value">${escapeHtml(pl.between_session_tasks)}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Next Session Focus</div>
-                                <div class="doc-field-value">${escapeHtml(pl.next_session_focus)}</div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Next Appointment</div>
-                                    <div class="doc-field-value">${escapeHtml(getNextAppointmentText(pl.next_appointment))}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Skills to Practise</div>
-                                    <div class="doc-field-value">${escapeHtml(pl.skills_to_practise.join(', '))}</div>
-                                </div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Referrals</div>
-                                <div class="doc-field-value">${escapeHtml(getReferralsText(pl.referrals))}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Safety Plan</div>
-                                <div class="doc-field-value">${escapeHtml(pl.safety_plan)}</div>
-                            </div>
-                        </div>
-
-                        <!-- RISK ASSESSMENT (Detailed) -->
-                        <div class="doc-section">
-                            <div class="doc-section-title">
-                                <span>RISK ASSESSMENT DETAILS</span>
-                                <span>${riskBadge}</span>
-                            </div>
-                            <div class="doc-field-grid">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Suicidal Ideation Status</div>
-                                    <div class="doc-field-value">${escapeHtml(ra.suicidal_ideation_status || 'Absent')}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Self-Harm Status</div>
-                                    <div class="doc-field-value">${escapeHtml(ra.self_harm_status || 'Absent')}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Harm to Others Status</div>
-                                    <div class="doc-field-value">${escapeHtml(ra.harm_to_others_status || 'Absent')}</div>
-                                </div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Lethality Assessment</div>
-                                    <div class="doc-field-value">${escapeHtml(ra.lethality_assessment || 'Low Lethality')}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Protective Factors</div>
-                                    <div class="doc-field-value">${escapeHtml(getProtectiveFactorsText(ra.protective_factors))}</div>
-                                </div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Clinical Risk Reasoning</div>
-                                <div class="doc-field-value">${escapeHtml(ra.clinical_reasoning || 'Risk assessment reasoning not specified.')}</div>
-                            </div>
-                            <div class="doc-field" style="margin-top: 1rem;">
-                                <div class="doc-field-label">Safety Plan Details</div>
-                                <div class="doc-field-value">${escapeHtml(ra.safety_plan_details || 'Not required based on risk assessment')}</div>
-                            </div>
-                            <div class="doc-field-grid" style="margin-top: 1rem;">
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Safety Plan Discussed</div>
-                                    <div class="doc-field-value">${ra.safety_plan_discussed ? 'Yes' : 'No'}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Crisis Resources Provided</div>
-                                    <div class="doc-field-value">${ra.crisis_resources_provided ? 'Yes' : 'No'}</div>
-                                </div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Crisis Helpline Shared</div>
-                                    <div class="doc-field-value">${ra.crisis_helpline_shared ? 'Yes' : 'No'}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
-        }
-
-        // Save edited form values
+                    `;
+                }
+            // Save edited form values
         function saveEditedFields() {
             const note = state.note;
             if (!note) return;

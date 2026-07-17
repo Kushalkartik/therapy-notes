@@ -2631,33 +2631,82 @@
                                         <div class="doc-field-value">${escapeHtml(note.session_metadata.session_category)}</div>
                                     </div>
                                 </div>
+                                <div class="doc-field" style="margin-top:0.75rem;">
+                                    <div class="doc-field-label">Source of Information</div>
+                                    <div class="doc-field-value">Client self-report (verbal dictation by therapist)</div>
+                                </div>
                             </div>
 
+                            <!-- HISTORY OF PRESENT ILLNESS -->
+                            ${(() => {
+                                const hpi = note.hpi_section;
+                                if (!hpi) return '';
+                                const SKIP = ['not reported', 'not reported in this session.', 'not reported in this session', 'no specific precipitating event identified in this session.', 'no specific precipitating event identified in this session'];
+                                const hasData = [hpi.baseline_functioning, hpi.symptom_onset, hpi.precipitating_event, hpi.symptom_course, hpi.functional_impact, hpi.why_now]
+                                    .some(v => v && !SKIP.includes(v.toLowerCase().trim()));
+                                if (!hasData) return '';
+                                return \`
+                                <div class="doc-section">
+                                    <div class="doc-section-title">HISTORY OF PRESENT ILLNESS</div>
+                                    \${hpi.baseline_functioning && !SKIP.includes(hpi.baseline_functioning.toLowerCase().trim()) ? \`
+                                    <div class="doc-field">
+                                        <div class="doc-field-label">Baseline Functioning</div>
+                                        <div class="doc-field-value">\${escapeHtml(hpi.baseline_functioning)}</div>
+                                    </div>\` : ''}
+                                    \${hpi.symptom_onset && !SKIP.includes(hpi.symptom_onset.toLowerCase().trim()) ? \`
+                                    <div class="doc-field" style="margin-top:0.75rem;">
+                                        <div class="doc-field-label">Symptom Onset &amp; Timeline</div>
+                                        <div class="doc-field-value">\${escapeHtml(hpi.symptom_onset)}</div>
+                                    </div>\` : ''}
+                                    \${hpi.precipitating_event && !SKIP.includes(hpi.precipitating_event.toLowerCase().trim()) ? \`
+                                    <div class="doc-field" style="margin-top:0.75rem;">
+                                        <div class="doc-field-label">Precipitating Event</div>
+                                        <div class="doc-field-value">\${escapeHtml(hpi.precipitating_event)}</div>
+                                    </div>\` : ''}
+                                    \${hpi.symptom_course && !SKIP.includes(hpi.symptom_course.toLowerCase().trim()) ? \`
+                                    <div class="doc-field" style="margin-top:0.75rem;">
+                                        <div class="doc-field-label">Course of Symptoms</div>
+                                        <div class="doc-field-value">\${escapeHtml(hpi.symptom_course)}</div>
+                                    </div>\` : ''}
+                                    \${hpi.functional_impact && !SKIP.includes(hpi.functional_impact.toLowerCase().trim()) ? \`
+                                    <div class="doc-field" style="margin-top:0.75rem;">
+                                        <div class="doc-field-label">Functional Impact</div>
+                                        <div class="doc-field-value">\${escapeHtml(hpi.functional_impact)}</div>
+                                    </div>\` : ''}
+                                    \${hpi.why_now && !SKIP.includes(hpi.why_now.toLowerCase().trim()) ? \`
+                                    <div class="doc-field" style="margin-top:0.75rem;">
+                                        <div class="doc-field-label">Reason for Seeking Help Now</div>
+                                        <div class="doc-field-value">\${escapeHtml(hpi.why_now)}</div>
+                                    </div>\` : ''}
+                                </div>\`;
+                            })()}
 
                             <!-- PAST HISTORY -->
-                            <div class="doc-section">
-                                <div class="doc-section-title">PAST HISTORY</div>
-                                <div class="doc-field">
-                                    <div class="doc-field-label">Psychiatric History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.psychiatric_history : 'Not documented in this session.')}</div>
-                                </div>
-                                <div class="doc-field" style="margin-top: 0.75rem;">
-                                    <div class="doc-field-label">Medical History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.medical_history : 'Not documented in this session.')}</div>
-                                </div>
-                                <div class="doc-field" style="margin-top: 0.75rem;">
-                                    <div class="doc-field-label">Family History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.family_history : 'Not documented in this session.')}</div>
-                                </div>
-                                <div class="doc-field" style="margin-top: 0.75rem;">
-                                    <div class="doc-field-label">Social &amp; Developmental History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.social_developmental_history : 'Not reported')}</div>
-                                </div>
-                                <div class="doc-field" style="margin-top: 0.75rem;">
-                                    <div class="doc-field-label">Substance Use History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.substance_use_history : 'Client denied any current or past substance use.')}</div>
-                                </div>
-                            </div>
+                            ${(() => {
+                                const SKIP_H = ['not documented', 'not reported', 'not reported in this session.'];
+                                const fields = hist ? [
+                                    { label: 'Psychiatric History', val: hist.psychiatric_history },
+                                    { label: 'Medical History', val: hist.medical_history },
+                                    { label: 'Family History', val: hist.family_history },
+                                    { label: 'Social &amp; Developmental History', val: hist.social_developmental_history },
+                                    { label: 'Substance Use History', val: hist.substance_use_history },
+                                ] : [];
+                                const rows = fields.filter(f => f.val && !SKIP_H.includes(f.val.toLowerCase().trim()));
+                                if (rows.length === 0) return \`
+                                <div class="doc-section">
+                                    <div class="doc-section-title">PAST HISTORY</div>
+                                    <div class="doc-field-value" style="color:var(--text-secondary);font-style:italic;">No background history documented in this session. Follow-up questions have been generated.</div>
+                                </div>\`;
+                                return \`
+                                <div class="doc-section">
+                                    <div class="doc-section-title">PAST HISTORY</div>
+                                    \${rows.map((f, i) => \`
+                                    <div class="doc-field" \${i > 0 ? 'style="margin-top:0.75rem;"' : ''}>
+                                        <div class="doc-field-label">\${f.label}</div>
+                                        <div class="doc-field-value">\${escapeHtml(f.val)}</div>
+                                    </div>\`).join('')}
+                                </div>\`;
+                            })()}
                         </div>
 
                         <!-- CARD 2: CLINICAL & MSE NOTE -->

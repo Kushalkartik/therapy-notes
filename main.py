@@ -1369,8 +1369,17 @@ RULES:
         Q5: Plan — what happens next, any tasks assigned, next appointment date?
     - If completeness_score >= 75 and no legally critical element is missing, return empty questions lists.
 
-- Questions must be extremely brief, to the point, and direct (e.g. maximum 6-8 words). Avoid wordy or redundant formulations.
-- QUESTION LANGUAGE RULE: Never use terms like "subjective emotional self-report", "objective observation of affect", "clinical formulation", "conceptualization", "psychomotor activity", or similar academic terms in question text. Always translate to plain English (e.g. "Family mental health history?" not "Did the client share any family history of mental health conditions?").
+- STRICT MINIMIZATION RULE:
+  * Only generate a question if the element is completely absent from BOTH the dictation and scribble notes, and cannot be clinically inferred or assumed.
+  * If the dictation contains enough information to draft the clinical note (even if not exhaustive), do not generate follow-up questions. Minimizing therapist friction is a high priority.
+
+- CONVERSATIONAL CLINICAL LANGUAGE RULE:
+  * Never copy-paste raw schema field names or append question marks (e.g. do NOT ask "Observed affect?", "Past psychiatric history?", "Medical history?", "Insight and judgment?"). This is robotic and forbidden.
+  * Formulate questions in a warm, conversational, natural clinical-assistant voice.
+  * EXAMPLES:
+    - Bad (Robotic/Field Names): "Past psychiatric history?" | "Observed affect?" | "Substance use history?"
+    - Good (Conversational): "Has the client attended therapy or taken psychiatric medication before?" | "How did the client's emotional expression and vocal tone come across today?" | "Did the client mention any alcohol, tobacco, or drug use?"
+  * Keep the phrasing clear, direct, and under 15 words to maintain ease of response.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SESSION-TYPE-SPECIFIC RULES (CRITICAL — follow exactly):
@@ -4542,18 +4551,18 @@ async def begin_session(
         detected_category = session_category if session_category in ("intake", "progress") else "progress"
         if detected_category == "intake":
             h_qs = [
-                "Any past psychiatric treatment (therapy, hospitalization, medications)?",
-                "Any physical health conditions or medical history?",
-                "Any family history of mental health conditions?",
-                "Details on developmental milestones, peer relations, or upbringing?",
-                "Any history of alcohol, tobacco, or other substances?"
+                "Has the client attended therapy or taken psychiatric medication in the past?",
+                "Are there any physical health conditions or relevant medical history?",
+                "Is there any family history of mental health or psychiatric conditions?",
+                "Could you share any details about their relationships, peer dynamics, or upbringing?",
+                "Did the client report any alcohol, tobacco, or substance use?"
             ]
             m_qs = [
-                "Observations on client's appearance, hygiene, or grooming?",
-                "Observations on client's posture, speech, or motor behavior?",
-                "Observations on client's thought content or specific worries?",
-                "Observations on client's cognitive status, orientation, or insight?",
-                "Observations on client's perceptual status or unusual experiences?"
+                "How did the client look, behave, or express themselves during the session?",
+                "How would you describe the client's emotional expression and vocal tone?",
+                "Did the client express any specific worries, fears, or unusual thoughts?",
+                "What was the client's understanding of their difficulties and motivation for change?",
+                "Were there any signs of unusual sensory experiences or hallucinations?"
             ]
             return BeginSessionResponse(
                 request_id="DEMO_MODE_REQUEST_INTAKE",

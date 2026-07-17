@@ -1997,9 +1997,7 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
         if pl.referrals.strip():
             plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
-        if pl.safety_plan and pl.safety_plan.strip() and not pl.safety_plan.strip().lower().rstrip(".").endswith("none"):
-            plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
-        
+
         next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
         if next_app_str and "not scheduled" not in next_app_str:
             plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
@@ -2102,9 +2100,7 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
         if pl.referrals and pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
             plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
-        if pl.safety_plan and pl.safety_plan.strip() and not pl.safety_plan.strip().lower().rstrip(".").endswith("none"):
-            plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
-        
+
         next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
         if next_app_str and "not scheduled" not in next_app_str:
             plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
@@ -3430,7 +3426,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="skills_to_practise">Apply R10. List only specific names of skills assigned. If none, return empty list [].</field>
   <field name="next_session_focus">Apply R10. Capture next session focus if therapist mentioned it. If not discussed, write exactly "None documented".</field>
   <field name="referrals">Apply R1 fallback if not mentioned.</field>
-  <field name="safety_plan">Apply R10. Detail coping strategies and steps. If not: "None documented".</field>
+  <field name="safety_plan">This field is deprecated. Write exactly "None". (All safety and crisis planning details are documented under risk_assessment.safety_plan_details).</field>
   <field name="next_appointment">Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".</field>
 </treatment_plan_rules>""".strip()
     else:
@@ -3544,7 +3540,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
   </field>
   <field name="next_session_focus">Apply R10. Capture next session focus if therapist mentioned it in dictation or follow-up answers. If not discussed, write exactly "None documented".</field>
   <field name="referrals">Apply R1 fallback if not mentioned.</field>
-  <field name="safety_plan">Apply R10. Detail coping strategies and steps. If not: "None documented".</field>
+  <field name="safety_plan">This field is deprecated. Write exactly "None". (All safety and crisis planning details are documented under risk_assessment.safety_plan_details).</field>
   <field name="next_appointment">Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client".</field>
 </treatment_plan_rules>""".strip()
 

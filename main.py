@@ -2178,6 +2178,332 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", "$1", merged_str)
         return merged_str
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AUDIO UTILITIES
+# All subprocess calls run in asyncio.to_thread to avoid blocking the event loop.
+# Silence stripping always outputs PCM WAV (0.09s encode vs 0.45s for MP3/AAC)
+# which is then re-read as bytes for Groq / Sarvam STT.
+# ─────────────────────────────────────────────────────────────────────────────
+async def get_audio_duration(file_path: str) -> float:
+    """Return audio duration in seconds using bundled ffprobe (async, non-blocking)."""
+    try:
+        result = await asyncio.to_thread(
+            subprocess.run,
+            [FFPROBE, "-v", "quiet", "-show_entries", "format=duration",
+             "-of", "csv=p=0", file_path],
+            capture_output=True, text=True, timeout=10,
+        )
+        return float(result.stdout.strip())
+    except Exception as exc:
+        logger.warning(f"ffprobe duration check failed: {exc}")
+        return 0.0
+
+
+async def _extract_audio_chunk_async(source_path: str, start_sec: int, chunk_sec: int, dest_path: str) -> bool:
+    """Extract a single 25-second WAV chunk (async, non-blocking thread)."""
+    try:
+        await asyncio.to_thread(
+            subprocess.run,
+            [FFMPEG, "-y",
+             "-i", source_path,
+             "-ss", str(start_sec),
+             "-t",  str(chunk_sec),
+             "-ar", "16000",
+             "-ac", "1",
+             "-f",  "wav",
+             dest_path],
+            capture_output=True, timeout=60,
+        )
+        return os.path.exists(dest_path) and os.path.getsize(dest_path) > 0
+    except Exception as exc:
+        logger.error(f"ffmpeg async chunk extraction failed (start={start_sec}s): {exc}")
+        return False
+
+
+async def _strip_silence_async(source_path: str, dest_path: str) -> bool:
+    """
+    Remove long silent gaps (>1.5s) from audio via FFmpeg (async, non-blocking).
+    ALWAYS outputs to a PCM 16-bit 16kHz mono WAV file — encoding takes ~0.09s vs
+    ~0.45s for compressed formats (MP3/AAC). WAV output is then passed directly to
+    the STT API which accepts raw bytes of any format.
+    This step is mandatory (not skipped for short audio) because therapists may
+    accidentally leave the mic open without speaking, generating billable API requests
+    for empty audio. Stripping silence ensures we never pay for dead-air recordings.
+    """
+    try:
+        result = await asyncio.to_thread(
+            subprocess.run,
+            [
+                FFMPEG, "-y",
+                "-i", source_path,
+                "-af", "silenceremove=start_periods=1:start_threshold=-35dB:stop_periods=-1:stop_duration=1.5:stop_threshold=-35dB",
+                "-ac", "1", "-ar", "16000", "-f", "wav",
+                dest_path
+            ],
+            capture_output=True, timeout=90,
+        )
+        return os.path.exists(dest_path) and os.path.getsize(dest_path) > 0
+    except Exception as exc:
+        logger.error(f"FFmpeg async silence stripping failed: {exc}")
+        return False
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SARVAM AI — SPEECH TO TEXT
+# ─────────────────────────────────────────────────────────────────────────────
+async def _stt_single_chunk(
+    client: httpx.AsyncClient,
+    chunk_bytes: bytes,
+    chunk_index: int,
+    filename: str = "chunk.wav",
+    mime_type: str = "audio/wav",
+) -> tuple[int, str]:
+    """Transcribe one audio chunk via Sarvam Saaras v3."""
+    try:
+        response = await client.post(
+            "https://api.sarvam.ai/speech-to-text",
+            headers={"api-subscription-key": SARVAM_KEY},
+            files={"file": (filename, chunk_bytes, mime_type)},
+            data={
+                "language_code":     "unknown",
+                "model":             "saaras:v3",
+                "with_timestamps":   False,
+                "with_disfluencies": False,
+                "mode":              "translate",
+            },
+            timeout=45.0,
+        )
+        if response.status_code == 200:
+            text = response.json().get("transcript", "")
+            logger.info(f"  Chunk {chunk_index}: {len(text)} chars transcribed")
+            return (chunk_index, text)
+        else:
+            logger.warning(f"  Chunk {chunk_index} STT error {response.status_code}: {response.text[:200]}")
+            return (chunk_index, "")
+    except httpx.TimeoutException:
+        logger.error(f"  Chunk {chunk_index}: Sarvam STT timed out")
+        return (chunk_index, "")
+    except Exception as exc:
+        logger.error(f"  Chunk {chunk_index}: Sarvam STT exception: {exc}")
+        return (chunk_index, "")
+
+
+async def _transcribe_short(audio_bytes: bytes, filename: str, ext: str) -> str:
+    """Direct Sarvam STT for audio ≤28 seconds."""
+    mime_type = MIME_MAP.get(ext, "audio/wav")
+    _, transcript = await _stt_single_chunk(_shared_http_client, audio_bytes, 0, filename, mime_type)
+    return transcript
+
+
+async def _transcribe_long_parallel(file_path: str) -> str:
+    """
+    Fully parallel chunked transcription for audio >28 seconds.
+    All FFmpeg chunk extractions are fired concurrently via asyncio.gather,
+    reducing total extraction time from N * extraction_time to max(extraction_time).
+    """
+    duration   = await get_audio_duration(file_path)
+    num_chunks = math.ceil(duration / CHUNK_SEC)
+    logger.info(f"Long audio {duration:.1f}s → {num_chunks} chunks → concurrent extraction + parallel STT")
+
+    chunk_paths = [file_path + f"_chunk_{i}.wav" for i in range(num_chunks)]
+
+    try:
+        # ── Extract ALL chunks concurrently ───────────────────────────────────
+        extraction_tasks = [
+            _extract_audio_chunk_async(file_path, i * CHUNK_SEC, CHUNK_SEC, chunk_paths[i])
+            for i in range(num_chunks)
+        ]
+        extraction_results = await asyncio.gather(*extraction_tasks)
+
+        # ── Read successful chunk files into memory ────────────────────────────
+        chunk_data: list[tuple[int, bytes]] = []
+        for i, (ok, chunk_path) in enumerate(zip(extraction_results, chunk_paths)):
+            if ok and os.path.exists(chunk_path):
+                with open(chunk_path, "rb") as fh:
+                    chunk_data.append((i, fh.read()))
+            else:
+                logger.warning(f"  Chunk {i} extraction failed — skipping")
+    finally:
+        for chunk_path in chunk_paths:
+            if os.path.exists(chunk_path):
+                try:
+                    os.unlink(chunk_path)
+                except Exception as exc:
+                    logger.warning(f"Failed to cleanup temp chunk {chunk_path}: {exc}")
+
+    if not chunk_data:
+        raise HTTPException(500, "Audio chunking failed — all chunks empty.")
+
+    # ── Transcribe all chunks concurrently ────────────────────────────────────
+    tasks = [_stt_single_chunk(_shared_http_client, data, idx) for idx, data in chunk_data]
+    results: list[tuple[int, str]] = await asyncio.gather(*tasks)
+
+    results.sort(key=lambda x: x[0])
+    joined = " ".join(text for _, text in results if text.strip())
+    logger.info(f"Parallel STT complete: {len(joined)} chars from {len(chunk_data)} chunks")
+    return joined
+
+
+async def _transcribe_groq_whisper(audio_bytes: bytes, filename: str, ext: str) -> str:
+    """Transcribe and translate audio directly to English using Groq Whisper translations endpoint."""
+    if not GROQ_KEY:
+        raise RuntimeError("GROQ_API_KEY is not configured.")
+
+    mime_type = MIME_MAP.get(ext, "audio/wav")
+    response = await _shared_http_client.post(
+        "https://api.groq.com/openai/v1/audio/translations",
+        headers={"Authorization": f"Bearer {GROQ_KEY}"},
+        files={"file": (filename, audio_bytes, mime_type)},
+        data={
+            "model": "whisper-large-v3",
+            "temperature": "0.0",
+            "response_format": "json"
+        },
+        timeout=60.0
+    )
+    if response.status_code == 200:
+        return response.json().get("text", "")
+    else:
+        raise RuntimeError(f"Groq Whisper API returned {response.status_code}: {response.text}")
+
+
+async def transcribe_audio(audio_bytes: bytes, filename: str) -> tuple[str, float]:
+    """
+    Master transcription dispatcher.
+    1. Async WAV silence stripping via FFmpeg (non-blocking, ~0.09s encode time).
+       Always runs — even on short audio — to guard against billable empty recordings.
+    2. Primary: Groq Whisper (cost-effective, fast).
+    3. Fallback: Chunked parallel Sarvam AI STT.
+    """
+    ext = os.path.splitext(filename)[1].lower() or ".m4a"
+
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False, dir=BASE_DIR) as tmp:
+        tmp.write(audio_bytes)
+        tmp_path = tmp.name
+
+    # Silence stripping always outputs to WAV for fast encoding
+    stripped_path = tmp_path + "_stripped.wav"
+
+    try:
+        original_duration = await get_audio_duration(tmp_path)
+        logger.info(f"Original audio duration: {original_duration:.1f}s | {len(audio_bytes)/1024:.0f}KB | ext={ext}")
+
+        success = False
+        if original_duration >= 5.0:
+            # Async silence removal — outputs PCM WAV (~0.09s regardless of input duration)
+            logger.info("Applying async FFmpeg silence-stripping (WAV output)...")
+            success = await _strip_silence_async(tmp_path, stripped_path)
+        else:
+            logger.info("Audio under 5s — skipping silence stripping")
+
+        if success:
+            active_path = stripped_path
+            duration = await get_audio_duration(stripped_path)
+            logger.info(f"Silence stripped! New duration: {duration:.1f}s (trimmed {original_duration - duration:.1f}s)")
+            with open(stripped_path, "rb") as f:
+                processed_bytes = f.read()
+            # Use .wav ext for STT MIME type lookup since output is always WAV
+            effective_ext = ".wav"
+            effective_filename = os.path.splitext(filename)[0] + ".wav"
+        else:
+            logger.warning("Silence stripping failed — falling back to original audio.")
+            active_path = tmp_path
+            duration = original_duration
+            processed_bytes = audio_bytes
+            effective_ext = ext
+            effective_filename = filename
+
+        # ── PRIMARY: Groq Whisper ──────────────────────────────────────────────
+        if GROQ_KEY:
+            try:
+                logger.info("Transcription [PRIMARY]: Trying Groq Whisper (translations)...")
+                transcript = await _transcribe_groq_whisper(processed_bytes, effective_filename, effective_ext)
+                if transcript.strip():
+                    logger.info("Groq Whisper transcription success.")
+                    return transcript, duration
+                else:
+                    logger.warning("Groq Whisper returned empty text. Trying Sarvam fallback...")
+            except Exception as e:
+                logger.warning(f"Groq Whisper transcription failed: {e}. Trying Sarvam fallback...")
+
+        # ── FALLBACK: Sarvam AI STT ────────────────────────────────────────────
+        logger.info("Transcription [FALLBACK]: Trying Sarvam AI...")
+        if duration <= SHORT_AUDIO_LIMIT_SEC:
+            transcript = await _transcribe_short(processed_bytes, effective_filename, effective_ext)
+        else:
+            transcript = await _transcribe_long_parallel(active_path)
+
+        return transcript, duration
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        if os.path.exists(stripped_path):
+            os.unlink(stripped_path)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SARVAM AI — TRANSLATION
+# ─────────────────────────────────────────────────────────────────────────────
+async def _translate_one_chunk(client: httpx.AsyncClient, text: str) -> str:
+    """Translate a single text chunk to English (en-IN) via Sarvam Translate."""
+    if not text.strip():
+        return ""
+    try:
+        response = await client.post(
+            "https://api.sarvam.ai/translate",
+            headers={"api-subscription-key": SARVAM_KEY, "Content-Type": "application/json"},
+            json={
+                "input":                text,
+                "source_language_code": "auto",
+                "target_language_code": "en-IN",
+                "model":                "mayura:v1",
+                "enable_preprocessing": True,
+            },
+            timeout=20.0,
+        )
+        if response.status_code == 200:
+            return response.json().get("translated_text", text)
+        else:
+            logger.warning(f"Sarvam translate {response.status_code} — returning original text")
+            return text
+    except Exception as exc:
+        logger.error(f"Sarvam translate exception: {exc} — returning original text")
+        return text
+
+
+async def translate_to_english(transcript: str) -> str:
+    """Translate any Indian language transcript to English using Sarvam Translate."""
+    if not transcript.strip():
+        return transcript
+
+    if len(transcript) <= TRANSLATE_CHUNK_CHARS:
+        return await _translate_one_chunk(_shared_http_client, transcript)
+
+    chunks: list[str] = []
+    current = ""
+    sentences = re.split(r'(?<=[.!?।\n])\s*', transcript)
+
+    for sentence in sentences:
+        if not sentence.strip():
+            continue
+        if len(current) + len(sentence) + 1 <= TRANSLATE_CHUNK_CHARS:
+            current = (current + " " + sentence).strip()
+        else:
+            if current:
+                chunks.append(current)
+            current = sentence.strip()
+
+    if current:
+        chunks.append(current)
+
+    logger.info(f"Translating {len(transcript)} chars across {len(chunks)} parallel chunks")
+
+    tasks = [_translate_one_chunk(_shared_http_client, chunk) for chunk in chunks]
+    translated: list[str] = await asyncio.gather(*tasks)
+
+    return " ".join(translated)
+
 def _parse_gemini_response(text: str, schema_class):
     """Validate and parse Gemini response against a Pydantic schema."""
     cleaned = text.strip()

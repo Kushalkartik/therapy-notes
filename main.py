@@ -1249,6 +1249,11 @@ class ProInferentialFieldsSchema(BaseModel):
     response_to_intervention: str
     session_structure: str
     client_engagement_level: str
+    # 4Ps formulation — reasoning fields, owned by Pro
+    predisposing_factors: Optional[str] = None
+    precipitating_factors: Optional[str] = None
+    perpetuating_factors: Optional[str] = None
+    protective_factors: Optional[str] = None
 
     @field_validator("significant_themes", mode="before")
     @classmethod
@@ -1807,29 +1812,47 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         if hpi:
             hpi_items = []
             if hpi.baseline_functioning.strip().lower() not in NOT_REPORTED:
-                hpi_items.append(f"  * Baseline Functioning: {_clean(hpi.baseline_functioning)}")
+                hpi_items.append("  BASELINE FUNCTIONING")
+                hpi_items.append(f"  {_clean(hpi.baseline_functioning)}\n")
             if hpi.symptom_onset.strip().lower() not in NOT_REPORTED:
-                hpi_items.append(f"  * Symptom Onset: {_clean(hpi.symptom_onset)}")
+                hpi_items.append("  SYMPTOM ONSET")
+                hpi_items.append(f"  {_clean(hpi.symptom_onset)}\n")
             if hpi.precipitating_event.strip().lower() not in ("no specific precipitating event identified in this session.", "no specific precipitating event identified in this session", "not reported", "not reported in this session."):
-                hpi_items.append(f"  * Precipitating Event: {_clean(hpi.precipitating_event)}")
+                hpi_items.append("  PRECIPITATING EVENT")
+                hpi_items.append(f"  {_clean(hpi.precipitating_event)}\n")
             if hpi.symptom_course.strip().lower() not in NOT_REPORTED:
-                hpi_items.append(f"  * Course of Symptoms: {_clean(hpi.symptom_course)}")
+                hpi_items.append("  COURSE OF SYMPTOMS")
+                hpi_items.append(f"  {_clean(hpi.symptom_course)}\n")
             if hpi.functional_impact.strip().lower() not in NOT_REPORTED:
-                hpi_items.append(f"  * Functional Impact: {_clean(hpi.functional_impact)}")
+                hpi_items.append("  FUNCTIONAL IMPACT")
+                hpi_items.append(f"  {_clean(hpi.functional_impact)}\n")
             if hpi.why_now.strip().lower() not in NOT_REPORTED:
-                hpi_items.append(f"  * Reason for Seeking Help: {_clean(hpi.why_now)}")
+                hpi_items.append("  REASON FOR SEEKING HELP")
+                hpi_items.append(f"  {_clean(hpi.why_now)}\n")
             if hpi_items:  # Only print the section header when at least one field has real data
-                hist_lines.append("HISTORY OF PRESENT ILLNESS (HPI):")
+                hist_lines.append("HISTORY OF PRESENT ILLNESS (HPI):\n")
                 hist_lines.extend(hpi_items)
-                hist_lines.append("")
+
 
         if hist:
-            hist_lines.append("PAST HISTORY:")
-            hist_lines.append(f"  * Psychiatric History: {_clean(hist.psychiatric_history)}")
-            hist_lines.append(f"  * Medical History: {_clean(hist.medical_history)}")
-            hist_lines.append(f"  * Family History: {_clean(hist.family_history)}")
-            hist_lines.append(f"  * Social & Developmental History: {_clean(hist.social_developmental_history)}")
-            hist_lines.append(f"  * Substance Use History: {_clean(hist.substance_use_history)}")
+            hist_lines.append("PAST HISTORY:\n")
+            _ND = "not documented"
+            if hist.psychiatric_history.strip().lower() != _ND:
+                hist_lines.append(f"  PSYCHIATRIC HISTORY")
+                hist_lines.append(f"  {_clean(hist.psychiatric_history)}\n")
+            if hist.medical_history.strip().lower() != _ND:
+                hist_lines.append(f"  MEDICAL HISTORY")
+                hist_lines.append(f"  {_clean(hist.medical_history)}\n")
+            if hist.family_history.strip().lower() != _ND:
+                hist_lines.append(f"  FAMILY HISTORY")
+                hist_lines.append(f"  {_clean(hist.family_history)}\n")
+            if hist.social_developmental_history.strip().lower() != _ND:
+                hist_lines.append(f"  SOCIAL & DEVELOPMENTAL HISTORY")
+                hist_lines.append(f"  {_clean(hist.social_developmental_history)}\n")
+            if hist.substance_use_history.strip().lower() != _ND:
+                hist_lines.append(f"  SUBSTANCE USE HISTORY")
+                hist_lines.append(f"  {_clean(hist.substance_use_history)}\n")
+
         else:
             hist_lines.append("PAST HISTORY:\n  * Not documented in this session.")
         
@@ -2804,7 +2827,7 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
         # Check psychiatric history
         psych_val_lower = note.past_history.psychiatric_history.lower().strip()
         if psych_val_lower != "not documented":
-            psych_reqs = ["past therapy", "previous therapy", "psychiatric history", "prior treatment", "medication", "hospital", "psychiatrist", "counseling", "counselor", "therapist", "treatment"]
+            psych_reqs = ["past therapy", "previous therapy", "psychiatric history", "prior treatment", "medication", "meds", "hospital", "psychiatrist", "counseling", "counselling", "counselor", "counsellor", "therapist", "treatment", "support", "doctor", "prior help", "past help", "mental health", "psych"]
             if not any(req in raw_inputs for req in psych_reqs):
                 logger.warning("Detected hallucinated psychiatric_history. Resetting to default.")
                 note.past_history.psychiatric_history = "Not documented"
@@ -2812,7 +2835,7 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
         # Check medical history
         med_val_lower = note.past_history.medical_history.lower().strip()
         if med_val_lower != "not documented":
-            med_reqs = ["medical history", "hospital", "illness", "surgery", "disease", "medication", "doctor", "physical", "health", "somatic", "chronic"]
+            med_reqs = ["medical history", "hospital", "illness", "surgery", "disease", "medication", "meds", "doctor", "physical", "health", "somatic", "chronic", "clinic", "treatment", "condition"]
             if not any(req in raw_inputs for req in med_reqs):
                 logger.warning("Detected hallucinated medical_history. Resetting to default.")
                 note.past_history.medical_history = "Not documented"
@@ -2820,15 +2843,23 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
         # Check family history
         fam_val_lower = note.past_history.family_history.lower().strip()
         if fam_val_lower != "not documented":
-            fam_reqs = ["family", "parent", "mother", "father", "brother", "sister", "sibling", "uncle", "aunt", "genetic", "inherit", "home", "relative"]
+            fam_reqs = ["family", "parent", "mother", "father", "brother", "sister", "sibling", "uncle", "aunt", "genetic", "inherit", "mom", "dad", "relative", "history"]
             if not any(req in raw_inputs for req in fam_reqs):
                 logger.warning("Detected hallucinated family_history. Resetting to default.")
                 note.past_history.family_history = "Not documented"
 
+        # Check social developmental history
+        social_val_lower = note.past_history.social_developmental_history.lower().strip()
+        if social_val_lower != "not documented":
+            social_reqs = ["social", "development", "child", "school", "peer", "friend", "relationship", "grow up", "raised", "upbringing", "live", "reside", "hostel", "college", "university", "iit", "classmate", "family", "parent", "home"]
+            if not any(req in raw_inputs for req in social_reqs):
+                logger.warning("Detected hallucinated social_developmental_history. Resetting to default.")
+                note.past_history.social_developmental_history = "Not documented"
+
         # Check substance use history
         sub_val_lower = note.past_history.substance_use_history.lower().strip()
         if sub_val_lower != "not documented":
-            sub_reqs = ["substance", "alcohol", "drug", "smoke", "drink", "beer", "wine", "marijuana", "weed", "nicotine", "cigarette", "tobacco", "use", "abuse", "addiction"]
+            sub_reqs = ["substance", "alcohol", "drug", "smoke", "drink", "beer", "wine", "marijuana", "weed", "nicotine", "cigarette", "tobacco", "use", "abuse", "addiction", "sober", "intox", "tobacco"]
             if not any(req in raw_inputs for req in sub_reqs):
                 logger.warning("Detected hallucinated substance_use_history. Resetting to default.")
                 note.past_history.substance_use_history = "Not documented"
@@ -3278,37 +3309,78 @@ def _build_xml_system_instruction(session_category: str) -> str:
   Follow-up answers about onset, progression, triggers, impact, and why-now MUST be mapped into the corresponding hpi_section fields.
   Never leave a field at its default if the information exists anywhere in the input.
 
-  <field name="symptom_onset">When did symptoms first appear? Gradual or acute? Include timeframe.
-    Look in: follow-up answers about "when did the client first start feeling this way" or onset timing.
-    Write: "Symptoms first emerged [timeframe] with [gradual/acute] onset."
-    Default only if completely absent from all sources: "Not reported in this session."
+  NARRATIVE DEPTH MANDATE: Each HPI field MUST be written as a detailed clinical paragraph of 2-4 complete sentences. Never write a one-line template fill. A single sentence like "Symptoms first emerged 3 months ago" is NOT acceptable. Capture ALL sub-elements listed for each field.
+
+  <field name="symptom_onset">
+    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
+    — Approximate timeframe when symptoms first appeared (e.g. "approximately three months prior to this presentation")
+    — Whether onset was gradual (progressive) or acute (sudden)
+    — What the initial symptoms felt like or how the client first noticed them
+    — Any earlier warning signs or subclinical symptoms that preceded the full picture
+    — Relationship of onset to the client's life context at that time (e.g. academic cycle, personal events)
+    Look in: follow-up answers about "when did the client first start feeling this way", onset timing, or "how long has this been going on"
+    Default ONLY if completely absent from ALL sources: "Symptom onset was not reported in this session."
+    EXAMPLE of required detail level: "Client reported that symptoms of anxiety and academic distress first emerged approximately three months prior to the current presentation, coinciding with the commencement of the second semester at IIT Roorkee. Onset was described as gradual, with initial symptoms of sleep difficulty and persistent worry preceding the more impairing concentration difficulties and avoidance behaviours that developed over subsequent weeks. Client did not report any similar difficulties prior to joining the institute."
   </field>
-  <field name="precipitating_event">Specific life event or stressor that triggered or coincided with onset.
-    Apply LIFE-EVENT RECOGNITION: any significant life event (exam failure, family pressure, loss, relationship breakdown) counts.
-    Look in: follow-up answers about "was there something specific happening" or "what triggered it".
-    Write: "Symptom onset coincided with [specific event] occurring [timeframe]."
-    Default only if completely absent: "No specific precipitating event identified in this session."
+
+  <field name="precipitating_event">
+    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
+    — The specific life event, stressor, or change that triggered or coincided with onset
+    — Timing of the event relative to symptom onset
+    — Client's perceived connection between the event and their current difficulties
+    — Any secondary stressors that compounded the primary precipitant
+    Apply LIFE-EVENT RECOGNITION: any significant life event (exam failure, poor grade, family pressure, loss, relationship breakdown, major transition) counts as a precipitant even if the therapist did not explicitly call it a "trigger".
+    Look in: follow-up answers about "was there something specific happening" or "what triggered it" or "what made things worse"
+    Default ONLY if completely absent: "No specific precipitating event identified in this session."
+    EXAMPLE: "Symptom onset coincided with a poor performance on the client's first internal assessment, which the client described as a significant blow to their academic self-concept. This was compounded by subsequent parental pressure regarding placement opportunities, which the client reported intensifying their sense of failure and inadequacy. The client identified these combined academic and familial stressors as the primary drivers of their current presentation."
   </field>
-  <field name="symptom_course">How have symptoms changed since onset? Continuous/episodic/worsening/fluctuating?
-    Look in: follow-up answers about "how have things been going since" or "how have symptoms progressed".
-    Write: "Since onset, symptoms have followed a [course description]..."
-    Default only if completely absent: "Not reported in this session."
+
+  <field name="symptom_course">
+    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
+    — Overall trajectory since onset: continuous, episodic, worsening, fluctuating, or improving
+    — Specific changes in symptom intensity or frequency over time
+    — Any periods of relative improvement and what contributed to them
+    — Current symptom status (stable, worsening, crisis point) at the time of this session
+    Look in: follow-up answers about "how have things been going since", "how have symptoms progressed", or "has it gotten better or worse"
+    Default ONLY if completely absent: "Symptom course was not reported in this session."
+    EXAMPLE: "Since onset, the client's difficulties have followed a progressive course, with symptoms worsening over the three months preceding this presentation. Initial sleep difficulties and worry have expanded to include concentration deficits, academic avoidance behaviours, and significant withdrawal from peer social activities. The client reported no periods of meaningful improvement during this time, and described the current level of impairment as the most significant they have experienced."
   </field>
-  <field name="functional_impact">How are symptoms affecting daily life? Cover: academic/work, sleep, appetite, social, relationships.
-    Look in: follow-up answers about "how are these difficulties affecting the client's daily life".
-    Write: "Client reports [specific functional impacts across relevant domains]."
-    Default only if completely absent: "Not reported in this session."
+
+  <field name="functional_impact">
+    REQUIRED NARRATIVE: Write 2-4 sentences covering EACH functional domain that was mentioned. Address each domain separately:
+    — Academic or occupational functioning (attendance, grades, deadlines, productivity)
+    — Sleep (difficulty falling asleep, staying asleep, hypersomnia, sleep quality)
+    — Appetite and eating (changes in appetite, weight, eating patterns)
+    — Social functioning (withdrawal, isolation, relationship quality)
+    — Self-care and daily activities (hygiene, motivation, basic functioning)
+    Look in: follow-up answers about "how are these difficulties affecting daily life" or specific domain impacts
+    Default ONLY if completely absent: "Functional impact was not reported in this session."
+    EXAMPLE: "Client reports significant functional impairment across multiple domains. Academically, the client missed two major assignment deadlines in the preceding fortnight and reports markedly reduced ability to concentrate during lectures and self-study periods. Sleep has been substantially disrupted, with the client describing difficulty initiating sleep, frequent nocturnal awakenings, and an overall reduction in sleep quality. Social functioning has also deteriorated, with the client reporting progressive withdrawal from peer interactions in the hostel and avoiding group study sessions that were previously a source of support."
   </field>
-  <field name="why_now">Why is the client seeking help at THIS specific point in time?
-    Look in: follow-up answers about "what led the client to seek help at this point".
-    Write: "Client sought help at this time following [specific trigger or decision]."
-    Default only if completely absent: "Not reported in this session."
+
+  <field name="why_now">
+    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
+    — The specific trigger or decision point that led the client to seek help at this moment
+    — Whether help-seeking was self-initiated or prompted by someone else
+    — What threshold was crossed that made action necessary (missing deadlines, crisis point, significant relationship impact)
+    — Any barriers to earlier help-seeking that were mentioned
+    Look in: follow-up answers about "what led the client to seek help at this point" or "why now and not earlier"
+    Default ONLY if completely absent: "Reason for help-seeking at this time was not reported in this session."
+    EXAMPLE: "Client sought help at this time following two missed assignment deadlines in the week preceding this presentation, which the client identified as a critical threshold prompting action. Help-seeking was also facilitated by a classmate who observed the client's distress and encouraged them to contact the institute counselling service. Client acknowledged that they had been aware of their difficulties for several months but had hoped the symptoms would resolve independently."
   </field>
-  <field name="baseline_functioning">One sentence on client functioning BEFORE current episode.
-    Look in: any mention of how client was before symptoms, earlier functioning, previous life.
-    Default only if completely absent: "Not reported in this session."
+
+  <field name="baseline_functioning">
+    REQUIRED NARRATIVE: Write 2-4 sentences covering ALL of the following that were mentioned:
+    — How the client was functioning academically before the current episode
+    — Social functioning and peer relationships prior to current difficulties
+    — Mood, energy, and general wellbeing prior to onset
+    — Any relevant achievements, activities, or strengths that characterised the client's pre-morbid functioning
+    Look in: any mention of how the client was before symptoms, earlier life, or what was different before
+    Default ONLY if completely absent: "Baseline functioning prior to current episode was not reported in this session."
+    EXAMPLE: "Prior to the onset of current difficulties, the client reported functioning adequately in their academic programme and maintaining a stable, if modest, social life within the school environment. Client described having been socially active during school years, with a consistent peer group and no significant history of mood or anxiety difficulties. Energy levels, sleep, and motivation were reported as unremarkable prior to the current semester."
   </field>
 </hpi_section_rules>
+
 
 <four_ps_formulation_rules>
   Carlat 4Ps Case Formulation. Document ONLY what is explicitly stated. Do NOT invent.
@@ -3801,6 +3873,42 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
   <field name="client_engagement_level">
     High / Moderate / Low — one sentence on baseline willingness to participate.
   </field>
+
+  <!-- 4Ps CASE FORMULATION — Carlat biopsychosocial model. INTAKE ONLY. -->
+  <!-- These fields require clinical REASONING, not just extraction. -->
+  <!-- You must synthesise across all inputs: past_history, hpi_section, family history, stressors, strengths. -->
+
+  <field name="predisposing_factors">
+    REQUIRED NARRATIVE: Write 2-4 sentences synthesising the long-term biological, psychological, and social VULNERABILITIES that existed BEFORE the current episode.
+    — Include: family psychiatric history (explicitly mentioned), personality traits or coping style described by therapist, developmental context (upbringing, parenting style, early academic pressure), any prior trauma or adverse experiences
+    — Connect the dots: e.g. how a mother's untreated anxiety in the home may have modelled maladaptive worry responses
+    — ANTI-HALLUCINATION: Do NOT invent predisposing history not mentioned in any input. If genuinely absent: "No predisposing factors were explicitly reported in this session."
+    EXAMPLE: "Predisposing factors include a reported maternal history of untreated anxiety, which is likely to have modelled anxiety-prone cognitive and behavioural patterns within the family environment. The client's upbringing in a high-academic-expectation household from an early age appears to have established a vulnerability to performance-based self-evaluation. These developmental and familial factors likely contributed to a pre-existing susceptibility to anxiety-related difficulties under conditions of high academic stress."
+  </field>
+
+  <field name="precipitating_factors">
+    REQUIRED NARRATIVE: Write 2-4 sentences naming the specific event(s) or stressor(s) that TRIGGERED the current episode.
+    — Name the specific stressor with timeframe
+    — Describe the clinical significance of this stressor for THIS particular client (why it was destabilising given their predisposing vulnerabilities)
+    — Include any secondary or compounding precipitants
+    — ANTI-HALLUCINATION: Only precipitants explicitly mentioned across the inputs.
+    EXAMPLE: "The immediate precipitating stressor was the client's poor performance in the first internal assessment of the current semester, which the client experienced as a direct challenge to their academic identity and self-worth. This was compounded by heightened parental expectations and pressure regarding placement outcomes, which the client reported amplifying their sense of failure. The combined effect of academic underperformance and familial pressure appears to have exceeded the client's current coping capacity."
+  </field>
+
+  <field name="perpetuating_factors">
+    REQUIRED NARRATIVE: Write 2-4 sentences identifying the MAINTAINING MECHANISMS that are keeping the symptoms going.
+    — Include: cognitive patterns (e.g. catastrophising, perfectionism), behavioural responses (avoidance, withdrawal), social factors (isolation, lack of support), situational factors (ongoing stressor, hostel environment)
+    — These are not the same as precipitants — they are what is KEEPING the problem alive now
+    — ANTI-HALLUCINATION: Only perpetuating factors explicitly mentioned or clearly inferable from the session.
+    EXAMPLE: "The client's difficulties appear to be maintained by a pattern of academic avoidance, whereby attempts to manage anxiety through withdrawal from study have resulted in further assignment non-completion, creating a reinforcing cycle of failure and avoidance. Social isolation in the hostel environment has removed potential sources of peer support and distraction, and the persistent presence of familial performance pressure continues to sustain the client's anxiety. Cognitive patterns of perfectionism and catastrophic interpretation of academic setbacks also appear to be maintaining the current symptom picture."
+  </field>
+
+  <field name="protective_factors">
+    REQUIRED NARRATIVE: Write 2-4 sentences enumerating the client's STRENGTHS, RESILIENCE FACTORS, and RESOURCES.
+    — Include: social support available (family, friends, classmate who referred), insight into difficulties, motivation to engage with treatment, prior adaptive functioning, any coping skills mentioned, help-seeking behaviour itself
+    — ANTI-HALLUCINATION: Only strengths explicitly mentioned across inputs.
+    EXAMPLE: "Protective factors include the client's demonstrated insight into the connection between academic stressors and their current mental state, as well as their voluntary help-seeking behaviour following encouragement from a peer. Prior to the current episode, the client demonstrated adequate academic and social functioning, suggesting existing coping capacity that may be reactivated through intervention. The client expressed openness to engaging with stress management strategies during this session, which reflects a foundation for therapeutic progress."
+  </field>
 </field_instructions>
 """
     else:
@@ -4136,13 +4244,30 @@ async def generate_note(
             response_to_intervention=flash_note.clinical_assessment.response_to_intervention,
             session_structure=flash_note.intervention_log.session_structure,
             client_engagement_level=flash_note.intervention_log.client_engagement_level,
+            # 4Ps fallback from Flash draft when Pro fails
+            predisposing_factors=flash_note.four_ps_formulation.predisposing_factors if flash_note.four_ps_formulation else None,
+            precipitating_factors=flash_note.four_ps_formulation.precipitating_factors if flash_note.four_ps_formulation else None,
+            perpetuating_factors=flash_note.four_ps_formulation.perpetuating_factors if flash_note.four_ps_formulation else None,
+            protective_factors=flash_note.four_ps_formulation.protective_factors if flash_note.four_ps_formulation else None,
         )
 
     # ── Merge logic: Extractive fields from Flash + Inferential fields from Pro ──
     logger.info(f"[{req_id}] generate_note: Merging extractive (Flash) and inferential (Pro) fields...")
+
+    # 4Ps: prefer Pro's reasoned output; fall back to Flash's extractive draft
+    merged_four_ps = flash_note.four_ps_formulation
+    if pro_fields.predisposing_factors or pro_fields.precipitating_factors:
+        merged_four_ps = FourPsFormulation(
+            predisposing_factors=pro_fields.predisposing_factors or flash_note.four_ps_formulation.predisposing_factors,
+            precipitating_factors=pro_fields.precipitating_factors or flash_note.four_ps_formulation.precipitating_factors,
+            perpetuating_factors=pro_fields.perpetuating_factors or flash_note.four_ps_formulation.perpetuating_factors,
+            protective_factors=pro_fields.protective_factors or flash_note.four_ps_formulation.protective_factors,
+        )
+
     note = ClinicalNoteSchema(
         session_metadata=flash_note.session_metadata,
         past_history=flash_note.past_history,
+        four_ps_formulation=merged_four_ps,
         client_presentation=ClientPresentationSchema(
             chief_concern=pro_fields.chief_concern,
             appearance=pro_fields.appearance,
@@ -4173,6 +4298,7 @@ async def generate_note(
             session_structure=pro_fields.session_structure,
             client_engagement_level=pro_fields.client_engagement_level
         ),
+        hpi_section=flash_note.hpi_section,
         plan=flash_note.plan,
         scribble_context=flash_note.scribble_context
     )

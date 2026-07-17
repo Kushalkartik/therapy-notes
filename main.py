@@ -1635,12 +1635,11 @@ R2. MSE FIELD SEPARATION — MANDATORY:
           ideas, beliefs, and mental statements the client explicitly verbalized.
         - Include ONLY: hopelessness statements, worthlessness beliefs, guilt cognitions,
           ruminative thought patterns, intrusive thoughts, catastrophising beliefs,
-          self-blame cognitions — stated in the client's own words or paraphrased.
+          perfectionistic rules, and self-blame cognitions.
+        - CRITICAL RULE: DO NOT list or repeat suicidal ideation status, self-harm, or homicidal intent denial statements here. Risk and safety statements are documented exclusively in the dedicated Risk Assessment section. Focus purely on general cognitive content (e.g., perfectionism, academic worry, or fear of failure).
         - HARD PROHIBITION: Do NOT write feelings, emotions, or affect observations here.
           "Feeling defeated", "feeling demotivated", "feeling overwhelmed" are AFFECT
           descriptors — they belong in mood or affect, not here.
-        - TEST BEFORE WRITING: Ask — "Is this a specific THOUGHT the client expressed,
-          or is it a FEELING?" Only thoughts belong here.
         - Absent or unclear → write exactly: "No specific thought content reported in this session."
 
 R3. SIGNIFICANT THEMES — PSYCHOSOCIAL NARRATIVES & CLINICAL TOPICS:
@@ -1998,7 +1997,7 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
         if pl.referrals.strip():
             plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
-        if pl.safety_plan.strip():
+        if pl.safety_plan and pl.safety_plan.strip() and not pl.safety_plan.strip().lower().rstrip(".").endswith("none"):
             plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
         
         next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""

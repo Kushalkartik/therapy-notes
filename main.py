@@ -759,25 +759,14 @@ class SessionMetadataSchema(BaseModel):
 
 class HPISection(BaseModel):
     """
-    History of Present Illness — Carlat-compliant chronological narrative structure.
-    (Carlat, D.J., The Psychiatric Interview: A Practical Guide, 4th ed.)
+    History of Present Illness — single unified chronological narrative paragraph.
     """
-    baseline_functioning: str = "Not reported"
-    symptom_onset: str = "Not reported"
-    precipitating_event: str = "Not reported"
-    symptom_course: str = "Not reported"
-    functional_impact: str = "Not reported"
-    why_now: str = "Not reported"
+    history_of_present_illness: str = "History of present illness not reported in this session."
 
     @classmethod
     def create_default(cls):
         return cls(
-            baseline_functioning="Not reported",
-            symptom_onset="Not reported",
-            precipitating_event="Not reported",
-            symptom_course="Not reported",
-            functional_impact="Not reported",
-            why_now="Not reported",
+            history_of_present_illness="History of present illness not reported in this session.",
         )
 
 
@@ -1834,32 +1823,17 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         hist_lines.append(f"SESSION TYPE: {note.session_metadata.session_type.upper()}")
         hist_lines.append(f"DOCUMENTATION STANDARD: {note.session_metadata.documentation_standard.upper()}\n")
 
-        # ── History of Present Illness (Carlat HPI Framework) ──
         hpi = note.hpi_section
-        NOT_REPORTED = ("not reported", "not reported in this session.", "not reported in this session")
+        NOT_REPORTED = (
+            "history of present illness not reported in this session.",
+            "history of present illness not reported in this session",
+            "not reported",
+        )
         if hpi:
-            hpi_items = []
-            if hpi.baseline_functioning.strip().lower() not in NOT_REPORTED:
-                hpi_items.append("  BASELINE FUNCTIONING")
-                hpi_items.append(f"  {_clean(hpi.baseline_functioning)}\n")
-            if hpi.symptom_onset.strip().lower() not in NOT_REPORTED:
-                hpi_items.append("  SYMPTOM ONSET")
-                hpi_items.append(f"  {_clean(hpi.symptom_onset)}\n")
-            if hpi.precipitating_event.strip().lower() not in ("no specific precipitating event identified in this session.", "no specific precipitating event identified in this session", "not reported", "not reported in this session."):
-                hpi_items.append("  PRECIPITATING EVENT")
-                hpi_items.append(f"  {_clean(hpi.precipitating_event)}\n")
-            if hpi.symptom_course.strip().lower() not in NOT_REPORTED:
-                hpi_items.append("  COURSE OF SYMPTOMS")
-                hpi_items.append(f"  {_clean(hpi.symptom_course)}\n")
-            if hpi.functional_impact.strip().lower() not in NOT_REPORTED:
-                hpi_items.append("  FUNCTIONAL IMPACT")
-                hpi_items.append(f"  {_clean(hpi.functional_impact)}\n")
-            if hpi.why_now.strip().lower() not in NOT_REPORTED:
-                hpi_items.append("  REASON FOR SEEKING HELP")
-                hpi_items.append(f"  {_clean(hpi.why_now)}\n")
-            if hpi_items:  # Only print the section header when at least one field has real data
+            hpi_narrative = (hpi.history_of_present_illness or "").strip()
+            if hpi_narrative and hpi_narrative.lower() not in NOT_REPORTED:
                 hist_lines.append("HISTORY OF PRESENT ILLNESS (HPI):\n")
-                hist_lines.extend(hpi_items)
+                hist_lines.append(f"  {_clean(hpi_narrative)}\n")
 
 
         if hist:

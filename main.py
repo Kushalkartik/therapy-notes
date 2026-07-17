@@ -3207,27 +3207,71 @@ def _build_xml_system_instruction(session_category: str) -> str:
 
 <past_history_rules>
   SOURCE RULE: Extract from ALL three inputs — primary dictation, follow-up answers, AND scribble notes.
-  Write each past_history field as a complete narrative clinical sentence when the information exists in ANY of the three inputs.
+  NARRATIVE DEPTH MANDATE: Each past_history field MUST be written as a detailed clinical narrative paragraph of 2-5 complete sentences. Never write one-liners. Never reduce a rich history to a fragment. Capture ALL sub-elements listed for each field.
   CRITICAL: If a topic was NOT mentioned in ANY of the three inputs, output exactly "Not documented" for that field.
   Do NOT write "Client denied..." unless the therapist or follow-up answer explicitly stated the client denied it. Never fabricate denials.
-  <field name="psychiatric_history">If mentioned: document all prior therapy, medication, hospitalisation.
-    If explicitly denied by client: "Client denied any prior psychiatric treatment or therapy."
+
+  <field name="psychiatric_history">
+    REQUIRED NARRATIVE: Write a detailed paragraph covering ALL of the following that were mentioned:
+    — Prior therapy or counselling (type, duration, provider, outcome, reason for ending)
+    — Any psychiatric medication (name if known, duration, reason, whether still ongoing)
+    — Prior psychiatric hospitalisations or crisis episodes
+    — Any prior diagnosis given by a professional
+    — The client's overall engagement with or attitude toward prior mental health care
+    If explicitly denied: Write "Client reported no prior psychiatric treatment, counselling, or use of psychiatric medication. No prior psychiatric diagnoses or hospitalisations were reported."
     If NOT mentioned at all: "Not documented"
+    EXAMPLE of required detail level: "Client reported no prior engagement with mental health services prior to the current presentation. Client denied any history of psychiatric consultation, prescribed medication for mental health, or inpatient psychiatric care. No previous formal diagnoses were disclosed."
   </field>
-  <field name="medical_history">If mentioned: document all physical health conditions, medications, diagnoses.
+
+  <field name="medical_history">
+    REQUIRED NARRATIVE: Write a detailed paragraph covering ALL of the following that were mentioned:
+    — Chronic medical conditions (name, duration, current management)
+    — Acute or recent illnesses relevant to presentation
+    — Current medications (prescribed, OTC, supplements)
+    — Relevant surgeries, hospitalisations, or injuries
+    — Any physical symptoms that may intersect with the mental health presentation (e.g. sleep disorder, chronic pain, thyroid conditions)
+    If denied: Write "Client denied any significant medical history, chronic physical health conditions, or current use of prescribed medications. No relevant surgeries or hospitalisations were reported."
     If NOT mentioned: "Not documented"
   </field>
-  <field name="family_history">If mentioned: document family mental health or psychiatric history.
+
+  <field name="family_history">
+    REQUIRED NARRATIVE: Write a detailed paragraph covering ALL of the following that were mentioned:
+    — Any first-degree relatives (parents, siblings) with a known psychiatric or mental health condition
+    — Type of condition, whether formally diagnosed, and whether they received treatment
+    — Extended family psychiatric history if mentioned
+    — Family history of substance use disorders, neurodevelopmental conditions, or suicide
+    — Impact of family mental health history on the client's upbringing or current presentation
+    If denied: Write "Client denied any known family history of psychiatric illness, mental health conditions, or substance use disorders."
     If NOT mentioned: "Not documented"
+    EXAMPLE of required detail level: "Client's mother has a reported history of anxiety-related difficulties, which have not been formally diagnosed or treated. Client reports that the mother's anxiety was apparent throughout their childhood and contributed to an environment of high academic expectations and performance pressure within the home. No psychiatric history was reported for the client's father or other first-degree relatives."
   </field>
-  <field name="social_developmental_history">If mentioned: document childhood, schooling, peer relationships, family upbringing, employment.
+
+  <field name="social_developmental_history">
+    REQUIRED NARRATIVE: Write a detailed paragraph covering ALL of the following that were mentioned:
+    — Family structure and childhood environment (birth order, family dynamics, parenting style)
+    — Socioeconomic background
+    — Schooling history (academic performance, transitions, peer relationships)
+    — Social functioning in adolescence vs. current (withdrawal, isolation, friendships)
+    — Current living situation (hostel, home, shared accommodation)
+    — Occupational or academic status
+    — Significant life events or transitions (moving cities, relationship changes, losses)
+    — Cultural or religious context if relevant
     If NOT mentioned: "Not documented"
+    EXAMPLE of required detail level: "Client is the only child of a middle-class family from Delhi, where strong academic expectations from both parents were a consistent feature of the home environment throughout childhood and school years. Client reports having been socially active and maintaining a stable peer network during school, performing adequately academically under this pressure. Following admission to IIT Roorkee, client reports a significant decline in social functioning, describing hostel life as isolating and reporting difficulty forming meaningful peer connections in the new academic environment. Client is currently residing in the institute hostel."
   </field>
-  <field name="substance_use_history">If mentioned: document use or denial of alcohol, tobacco, substances.
-    If explicitly denied: "Client denied any current or past substance use."
+
+  <field name="substance_use_history">
+    REQUIRED NARRATIVE: Write a detailed paragraph covering ALL of the following that were mentioned:
+    — Current and past use of alcohol (frequency, quantity, duration)
+    — Current and past tobacco or nicotine use
+    — Illicit substance use (type, frequency, duration, route of administration)
+    — Any history of substance-related problems or treatment
+    — If denied: state denial explicitly and clearly for each category
+    If explicitly denied: Write "Client denied any current or past use of alcohol, tobacco, nicotine, or illicit substances. No history of substance-related treatment or dependence was reported."
     If NOT mentioned: "Not documented"
   </field>
 </past_history_rules>
+
 
 <hpi_section_rules>
   Carlat HPI — chronological narrative. Extract from ALL input sources: primary dictation, scribble notes, AND follow-up answers.

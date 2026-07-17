@@ -857,6 +857,12 @@ class ClientPresentationSchema(BaseModel):
     @classmethod
     def validate_affect(cls, v: str) -> str:
         v_clean = v.strip()
+        is_provisional = False
+        match = re.match(r"^\[Provisional:\s*([\s\S]*?)\]$", v_clean)
+        if match:
+            is_provisional = True
+            v_clean = match.group(1).strip()
+
         # Clean weak modifiers (e.g. "somewhat dysphoric" -> "dysphoric")
         v_clean = re.sub(r"\b(?:somewhat|a\s+bit|a\s+little)\s+", "", v_clean, flags=re.IGNORECASE)
         lower_v = v_clean.lower()
@@ -871,8 +877,8 @@ class ClientPresentationSchema(BaseModel):
             "none documented",
         )
         if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES):
-            # Normalise to the canonical fallback phrase starting with required prefix
-            return "Affect was observed to be not assessed in this session."
+            result = "Affect was observed to be not assessed in this session."
+            return f"[Provisional: {result}]" if is_provisional else result
         
         # Strip trailing periods inside the raw string to prevent duplication
         v_clean = v_clean.rstrip(".")
@@ -885,16 +891,19 @@ class ClientPresentationSchema(BaseModel):
 
         # Already correctly formatted
         if lower_v.startswith("affect was observed to be") or lower_v.startswith("client's affect was"):
-            return v_clean + "."
+            result = v_clean + "."
         # Partial prefix already present — complete it
-        if lower_v.startswith("affect was"):
-            return "Affect was observed to be " + v_clean[10:].strip() + "."
-        if lower_v.startswith("client's affect"):
-            return "Client's affect was " + v_clean[15:].strip() + "."
+        elif lower_v.startswith("affect was"):
+            result = "Affect was observed to be " + v_clean[10:].strip() + "."
+        elif lower_v.startswith("client's affect"):
+            result = "Client's affect was " + v_clean[15:].strip() + "."
         # No prefix at all — prepend standard prefix
-        first_char = v_clean[0].lower() if v_clean else ""
-        rest = v_clean[1:] if len(v_clean) > 1 else ""
-        return f"Affect was observed to be {first_char}{rest}."
+        else:
+            first_char = v_clean[0].lower() if v_clean else ""
+            rest = v_clean[1:] if len(v_clean) > 1 else ""
+            result = f"Affect was observed to be {first_char}{rest}."
+
+        return f"[Provisional: {result}]" if is_provisional else result
 
     @field_validator("behaviour_and_speech")
     @classmethod
@@ -1811,6 +1820,7 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
                 "None documented", "Not reported in session summary", ""
             )
         )
+        import re
         sentences = re.split(r'(?<=[.!?])\s+', joined)
         unique_sentences = []
         seen = set()
@@ -1830,69 +1840,88 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
     is_intake = "intake" in (note.session_metadata.session_category or "").lower()
 
     if is_intake:
-        # ──────────────── INTAKE LAYOUT ────────────────
+        # ──────────────── INTAKE LAYOUT (SEPARATED NOTES) ────────────────
+        import re
         lines = []
 
-        # DATA Heading
-        data_lines = ["DATA:"]
-        if p.chief_concern.strip():
-            data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
+        # ── Document 1: Client History Note ──
+        hist_lines = []
+        hist_lines.append("=========================================")
+        hist_lines.append("DOCUMENT 1: CLIENT HISTORY NOTE")
+        hist_lines.append("=========================================\n")
+        hist_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
+        hist_lines.append(f"SESSION TYPE: {note.session_metadata.session_type.upper()}")
+        hist_lines.append(f"DOCUMENTATION STANDARD: {note.session_metadata.documentation_standard.upper()}\n")
 
-        # Past History
         if hist:
-            data_lines.append("- PAST HISTORY:")
-            data_lines.append(f"  * Psychiatric History: {_clean(hist.psychiatric_history)}")
-            data_lines.append(f"  * Medical History: {_clean(hist.medical_history)}")
-            data_lines.append(f"  * Family History: {_clean(hist.family_history)}")
-            data_lines.append(f"  * Social & Developmental History: {_clean(hist.social_developmental_history)}")
-            data_lines.append(f"  * Substance Use History: {_clean(hist.substance_use_history)}")
+            hist_lines.append("PAST HISTORY:")
+            hist_lines.append(f"  * Psychiatric History: {_clean(hist.psychiatric_history)}")
+            hist_lines.append(f"  * Medical History: {_clean(hist.medical_history)}")
+            hist_lines.append(f"  * Family History: {_clean(hist.family_history)}")
+            hist_lines.append(f"  * Social & Developmental History: {_clean(hist.social_developmental_history)}")
+            hist_lines.append(f"  * Substance Use History: {_clean(hist.substance_use_history)}")
+        else:
+            hist_lines.append("PAST HISTORY:\n  * Not documented in this session.")
+        
+        lines.append("\n".join(hist_lines))
+
+        # ── Document 2: Clinical & MSE Note ──
+        mse_lines = []
+        mse_lines.append("=========================================")
+        mse_lines.append("DOCUMENT 2: CLINICAL & MSE NOTE")
+        mse_lines.append("=========================================\n")
+        
+        # DATA Heading
+        mse_lines.append("DATA:")
+        if p.chief_concern.strip():
+            mse_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
 
         # 9-Field Mental Status Exam
-        data_lines.append("- MENTAL STATUS EXAMINATION (MSE):")
-        data_lines.append(f"  * Appearance: {_clean(p.appearance)}")
-        data_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
-        data_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
-        data_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
-        data_lines.append(f"  * Thought Process: {_clean(p.thought_process)}")
-        data_lines.append(f"  * Thought Content: {_clean(p.thought_content)}")
-        data_lines.append(f"  * Perceptual Status: {_clean(p.perceptions)}")
-        data_lines.append(f"  * Cognition & Orientation: {_clean(p.cognition_orientation)}")
-        data_lines.append(f"  * Insight & Judgement: {_clean(p.insight_and_judgement)}")
+        mse_lines.append("- MENTAL STATUS EXAMINATION (MSE):")
+        mse_lines.append(f"  * Appearance: {_clean(p.appearance)}")
+        mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
+        mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
+        mse_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
+        mse_lines.append(f"  * Thought Process: {_clean(p.thought_process)}")
+        mse_lines.append(f"  * Thought Content: {_clean(p.thought_content)}")
+        mse_lines.append(f"  * Perceptual Status: {_clean(p.perceptions)}")
+        mse_lines.append(f"  * Cognition & Orientation: {_clean(p.cognition_orientation)}")
+        mse_lines.append(f"  * Insight & Judgement: {_clean(p.insight_and_judgement)}")
 
         themes = "; ".join(p.significant_themes) if p.significant_themes else ""
         if themes.strip():
-            data_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
+            mse_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
 
         interventions_lines = []
-        if il.primary_modality.strip():
+        if il.primary_modality and il.primary_modality.strip():
             interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
         techniques = ", ".join(il.specific_techniques) if il.specific_techniques else ""
         if techniques.strip():
             interventions_lines.append(f"  * Techniques: {_clean(techniques)}")
-        if il.session_structure.strip():
+        if il.session_structure and il.session_structure.strip():
             interventions_lines.append(f"  * Structure: {_clean(il.session_structure)}")
-        if il.client_engagement_level.strip():
+        if il.client_engagement_level and il.client_engagement_level.strip():
             interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
 
         if interventions_lines:
-            data_lines.append("- INTERVENTIONS & SESSION FLOW:")
-            data_lines.extend(interventions_lines)
+            mse_lines.append("- INTERVENTIONS & SESSION FLOW:")
+            mse_lines.extend(interventions_lines)
 
-        lines.append("\n".join(data_lines))
+        lines.append("\n".join(mse_lines))
 
-        # RISK ASSESSMENT Heading
-        risk_lines = ["RISK ASSESSMENT:"]
+        # RISK ASSESSMENT & FORMULATION Heading
+        risk_lines = ["RISK ASSESSMENT & RISK FORMULATION:"]
         risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
         risk_lines.append(f"- SUICIDAL IDEATION STATUS: {_clean(r.suicidal_ideation_status)}")
         risk_lines.append(f"- SELF-HARM STATUS: {_clean(r.self_harm_status)}")
         risk_lines.append(f"- HARM TO OTHERS STATUS: {_clean(r.harm_to_others_status)}")
         risk_lines.append(f"- LETHALITY ASSESSMENT: {_clean(r.lethality_assessment)}")
-        risk_lines.append(f"- CLINICAL REASONING: {_clean(r.clinical_reasoning)}")
+        risk_lines.append(f"- CLINICAL RISK REASONING: {_clean(r.clinical_reasoning)}")
         
         protective = "; ".join(r.protective_factors) if r.protective_factors else ""
-        if protective and protective not in ("None documented", "None"):
+        if protective.strip():
             risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
-        if r.safety_plan_details and r.safety_plan_details.lower() not in ("none documented", "none"):
+        if r.safety_plan_details.strip():
             risk_lines.append(f"- SAFETY PLAN DETAILS: {_clean(r.safety_plan_details)}")
 
         actions = []
@@ -1926,71 +1955,80 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         if not cleaned_next_focus or cleaned_next_focus == "None documented":
             cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
         plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
-        if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
+        if pl.referrals.strip():
             plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
-        if pl.safety_plan.strip() and pl.safety_plan.strip().lower().rstrip(".") not in ("none documented", "none"):
+        if pl.safety_plan.strip():
             plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
         
         next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
-        if "not scheduled" not in next_app_str and pl.next_appointment.strip():
+        if next_app_str and "not scheduled" not in next_app_str:
             plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
         lines.append("\n".join(plan_lines))
 
+        # ICD Heading
+        icd_lines = []
+        confidence = a.icd11_confidence or "Low"
+        confidence_badge = {
+            "High": "✓ Confirmed",
+            "Medium": "Review Recommended",
+            "Low": "Requires Clinician Verification"
+        }.get(confidence, "Requires Clinician Verification")
+
+        icd_lines.append(f"ICD-11 CODE: {a.icd11_code}  [{confidence_badge}]")
+        if a.icd11_confidence_reason.strip():
+            icd_lines.append(f"ICD-11 CONFIDENCE REASON: {_clean(a.icd11_confidence_reason)}")
+        if a.icd11_differential:
+            diff_codes = "".join(f"\n  * {code}" for code in a.icd11_differential[:3])
+            icd_lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT:{diff_codes}")
+        icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
+
+        lines.append("\n".join(icd_lines))
+
+        merged_str = "\n\n".join(lines)
+        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", "$1", merged_str)
+        return merged_str
+
     else:
-        # ──────────────── PROGRESS LAYOUT (SOAP/DAP style) ────────────────
+        # ──────────────── PROGRESS LAYOUT ────────────────
+        import re
         lines = []
 
-        # DATA Heading
+        # DATA
         data_lines = ["DATA:"]
-        if p.chief_concern.strip():
+        if p.chief_concern and p.chief_concern.strip():
             data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
-
-        # Standard progress MSE fields
-        mse_lines = []
-        if p.mood.strip() and p.mood.strip() not in (
-            "Client's mood not explicitly reported in this session.",
-            "Client's mood not reported in this session."
-        ):
-            mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
-        if p.affect.strip() and p.affect.strip() not in (
-            "Affect not documented in this session.",
-            "Affect not assessed in this session."
-        ):
-            mse_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
-        if p.behaviour_and_speech.strip() and p.behaviour_and_speech.strip() not in (
-            "Behavioural observations and speech characteristics not documented in this session.",
-            "Behaviour and speech characteristics not reported in this session."
-        ):
-            mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
         
+        mse_lines = []
+        if p.mood and p.mood.strip() and p.mood.strip() not in ("Client's mood not explicitly reported in this session.", "Client's mood not reported in this session."):
+            mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
+        if p.affect and p.affect.strip() and p.affect.strip() not in ("Affect not documented in this session.", "Affect not assessed in this session."):
+            mse_lines.append(f"  * Affect (Objective): {_clean(p.affect)}")
+        if p.behaviour_and_speech and p.behaviour_and_speech.strip() and p.behaviour_and_speech.strip() not in ("Behavioural observations and speech characteristics not documented in this session.", "Behaviour and speech characteristics not reported in this session."):
+            mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
         thought_val = p.thought_content.strip() if p.thought_content else ""
         if thought_val and thought_val != "No specific thought content reported in this session.":
             mse_lines.append(f"  * Thought Content: {_clean(thought_val)}")
-            
         insight_val = p.insight_and_judgement.strip() if p.insight_and_judgement else ""
-        if insight_val and insight_val not in (
-            "Consent discussion not documented in this session.",
-            "Insight and judgement not assessed in this session."
-        ):
+        if insight_val and insight_val not in ("Consent discussion not documented in this session.", "Insight and judgement not assessed in this session."):
             mse_lines.append(f"  * Insight & Judgement: {_clean(insight_val)}")
 
         if mse_lines:
             data_lines.append("- MENTAL STATUS OBSERVATIONS:")
-            data_lines.extend(mse_lines)
+            data_lines.append("\n".join(mse_lines))
 
         themes = "; ".join(p.significant_themes) if p.significant_themes else ""
         if themes.strip():
             data_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
 
         interventions_lines = []
-        if il.primary_modality.strip():
+        if il.primary_modality and il.primary_modality.strip():
             interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
         techniques = ", ".join(il.specific_techniques) if il.specific_techniques else ""
         if techniques.strip():
             interventions_lines.append(f"  * Techniques: {_clean(techniques)}")
-        if il.session_structure.strip():
+        if il.session_structure and il.session_structure.strip():
             interventions_lines.append(f"  * Structure: {_clean(il.session_structure)}")
-        if il.client_engagement_level.strip():
+        if il.client_engagement_level and il.client_engagement_level.strip():
             interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
 
         if interventions_lines:
@@ -1999,21 +2037,21 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
 
         lines.append("\n".join(data_lines))
 
-        # ASSESSMENT Heading
+        # ASSESSMENT
         assessment_lines = ["ASSESSMENT:"]
-        if a.clinical_formulation.strip():
+        if a.clinical_formulation and a.clinical_formulation.strip():
             assessment_lines.append(f"- CLINICAL FORMULATION UPDATES: {_clean(a.clinical_formulation)}")
         if not _is_assessment_placeholder(a.progress_toward_goals):
             assessment_lines.append(f"- PROGRESS TOWARD GOALS: {_clean(a.progress_toward_goals)}")
         if not _is_assessment_placeholder(a.response_to_intervention):
             assessment_lines.append(f"- RESPONSE TO INTERVENTION: {_clean(a.response_to_intervention)}")
-        if a.working_diagnosis.strip():
+        if a.working_diagnosis and a.working_diagnosis.strip():
             assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
         lines.append("\n".join(assessment_lines))
 
-        # PLAN Heading
+        # PLAN
         plan_lines = ["PLAN:"]
-        if pl.between_session_tasks.strip():
+        if pl.between_session_tasks and pl.between_session_tasks.strip():
             plan_lines.append(f"- BETWEEN-SESSION TASKS: {_clean(pl.between_session_tasks)}")
         skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
         if skills.strip():
@@ -2022,17 +2060,17 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         if not cleaned_next_focus or cleaned_next_focus == "None documented":
             cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
         plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
-        if pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
+        if pl.referrals and pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
             plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
-        if pl.safety_plan.strip() and pl.safety_plan.strip().lower().rstrip(".") not in ("none documented", "none"):
+        if pl.safety_plan and pl.safety_plan.strip() and not pl.safety_plan.strip().lower().rstrip(".").endswith("none"):
             plan_lines.append(f"- SAFETY PLAN: {_clean(pl.safety_plan)}")
         
         next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
-        if "not scheduled" not in next_app_str and pl.next_appointment.strip():
+        if next_app_str and "not scheduled" not in next_app_str:
             plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
         lines.append("\n".join(plan_lines))
 
-        # RISK ASSESSMENT Heading
+        # RISK
         risk_lines = ["RISK ASSESSMENT:"]
         risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
         if r.suicidal_ideation_status and r.suicidal_ideation_status not in ("None documented", "Not reported in session summary", "Absent"):
@@ -2041,11 +2079,9 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
             risk_lines.append(f"- SELF-HARM STATUS: {_clean(r.self_harm_status)}")
         if r.harm_to_others_status and r.harm_to_others_status not in ("None documented", "Not reported in session summary", "Absent"):
             risk_lines.append(f"- HARM TO OTHERS STATUS: {_clean(r.harm_to_others_status)}")
-        
         protective = "; ".join(r.protective_factors) if r.protective_factors else ""
         if protective and protective not in ("None documented", "None"):
             risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
-
         actions = []
         if r.safety_plan_discussed:
             actions.append("Safety plan discussed")
@@ -2055,361 +2091,32 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
             actions.append("Crisis helpline shared")
         if actions:
             risk_lines.append(f"- CRISIS PROTOCOLS: {'; '.join(actions)}.")
-
         lines.append("\n".join(risk_lines))
 
-    # ICD block
-    icd_lines = []
-    confidence = a.icd11_confidence if hasattr(a, 'icd11_confidence') and a.icd11_confidence else "Low"
-    confidence_badge = {
-        "High": "✓ Confirmed",
-        "Medium": "Review Recommended",
-        "Low": "Requires Clinician Verification",
-    }.get(confidence, "Requires Clinician Verification")
-    
-    icd_lines.append(f"ICD-11 CODE: {a.icd11_code}  [{confidence_badge}]")
-    if getattr(a, 'icd11_confidence_reason', None) and a.icd11_confidence_reason not in ("", "None documented"):
-        icd_lines.append(f"ICD-11 CONFIDENCE REASON: {_clean(a.icd11_confidence_reason)}")
-    if getattr(a, 'icd11_differential', None):
-        diff_codes = "\n  * ".join(a.icd11_differential[:3])
-        icd_lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT:\n  * {diff_codes}")
-    icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
-    
-    lines.append("\n".join(icd_lines))
+        # ICD
+        icd_lines = []
+        confidence = a.icd11_confidence or "Low"
+        confidence_badge = {
+            "High": "✓ Confirmed",
+            "Medium": "Review Recommended",
+            "Low": "Requires Clinician Verification"
+        }.get(confidence, "Requires Clinician Verification")
 
-    return "\n\n".join(lines)
+        icd_lines.append(f"ICD-11 CODE: {a.icd11_code}  [{confidence_badge}]")
+        if a.icd11_confidence_reason and a.icd11_confidence_reason not in ("None documented", ""):
+            icd_lines.append(f"ICD-11 CONFIDENCE REASON: {_clean(a.icd11_confidence_reason)}")
+        if a.icd11_differential:
+            diff_codes = "".join(f"\n  * {code}" for code in a.icd11_differential[:3])
+            icd_lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT:{diff_codes}")
+        icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
 
+        icd_section = "\n".join(icd_lines)
+        lines.append(icd_section)
 
-# ─────────────────────────────────────────────────────────────────────────────
-# AUDIO UTILITIES
-# All subprocess calls run in asyncio.to_thread to avoid blocking the event loop.
-# Silence stripping always outputs PCM WAV (0.09s encode vs 0.45s for MP3/AAC)
-# which is then re-read as bytes for Groq / Sarvam STT.
-# ─────────────────────────────────────────────────────────────────────────────
-async def get_audio_duration(file_path: str) -> float:
-    """Return audio duration in seconds using bundled ffprobe (async, non-blocking)."""
-    try:
-        result = await asyncio.to_thread(
-            subprocess.run,
-            [FFPROBE, "-v", "quiet", "-show_entries", "format=duration",
-             "-of", "csv=p=0", file_path],
-            capture_output=True, text=True, timeout=10,
-        )
-        return float(result.stdout.strip())
-    except Exception as exc:
-        logger.warning(f"ffprobe duration check failed: {exc}")
-        return 0.0
+        merged_str = "\n\n".join(lines)
+        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", "$1", merged_str)
+        return merged_str
 
-
-async def _extract_audio_chunk_async(source_path: str, start_sec: int, chunk_sec: int, dest_path: str) -> bool:
-    """Extract a single 25-second WAV chunk (async, non-blocking thread)."""
-    try:
-        await asyncio.to_thread(
-            subprocess.run,
-            [FFMPEG, "-y",
-             "-i", source_path,
-             "-ss", str(start_sec),
-             "-t",  str(chunk_sec),
-             "-ar", "16000",
-             "-ac", "1",
-             "-f",  "wav",
-             dest_path],
-            capture_output=True, timeout=60,
-        )
-        return os.path.exists(dest_path) and os.path.getsize(dest_path) > 0
-    except Exception as exc:
-        logger.error(f"ffmpeg async chunk extraction failed (start={start_sec}s): {exc}")
-        return False
-
-
-async def _strip_silence_async(source_path: str, dest_path: str) -> bool:
-    """
-    Remove long silent gaps (>1.5s) from audio via FFmpeg (async, non-blocking).
-    ALWAYS outputs to a PCM 16-bit 16kHz mono WAV file — encoding takes ~0.09s vs
-    ~0.45s for compressed formats (MP3/AAC). WAV output is then passed directly to
-    the STT API which accepts raw bytes of any format.
-    This step is mandatory (not skipped for short audio) because therapists may
-    accidentally leave the mic open without speaking, generating billable API requests
-    for empty audio. Stripping silence ensures we never pay for dead-air recordings.
-    """
-    try:
-        result = await asyncio.to_thread(
-            subprocess.run,
-            [
-                FFMPEG, "-y",
-                "-i", source_path,
-                "-af", "silenceremove=start_periods=1:start_threshold=-35dB:stop_periods=-1:stop_duration=1.5:stop_threshold=-35dB",
-                "-ac", "1", "-ar", "16000", "-f", "wav",
-                dest_path
-            ],
-            capture_output=True, timeout=90,
-        )
-        return os.path.exists(dest_path) and os.path.getsize(dest_path) > 0
-    except Exception as exc:
-        logger.error(f"FFmpeg async silence stripping failed: {exc}")
-        return False
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# SARVAM AI — SPEECH TO TEXT
-# ─────────────────────────────────────────────────────────────────────────────
-async def _stt_single_chunk(
-    client: httpx.AsyncClient,
-    chunk_bytes: bytes,
-    chunk_index: int,
-    filename: str = "chunk.wav",
-    mime_type: str = "audio/wav",
-) -> tuple[int, str]:
-    """Transcribe one audio chunk via Sarvam Saaras v3."""
-    try:
-        response = await client.post(
-            "https://api.sarvam.ai/speech-to-text",
-            headers={"api-subscription-key": SARVAM_KEY},
-            files={"file": (filename, chunk_bytes, mime_type)},
-            data={
-                "language_code":     "unknown",
-                "model":             "saaras:v3",
-                "with_timestamps":   False,
-                "with_disfluencies": False,
-                "mode":              "translate",
-            },
-            timeout=45.0,
-        )
-        if response.status_code == 200:
-            text = response.json().get("transcript", "")
-            logger.info(f"  Chunk {chunk_index}: {len(text)} chars transcribed")
-            return (chunk_index, text)
-        else:
-            logger.warning(f"  Chunk {chunk_index} STT error {response.status_code}: {response.text[:200]}")
-            return (chunk_index, "")
-    except httpx.TimeoutException:
-        logger.error(f"  Chunk {chunk_index}: Sarvam STT timed out")
-        return (chunk_index, "")
-    except Exception as exc:
-        logger.error(f"  Chunk {chunk_index}: Sarvam STT exception: {exc}")
-        return (chunk_index, "")
-
-
-async def _transcribe_short(audio_bytes: bytes, filename: str, ext: str) -> str:
-    """Direct Sarvam STT for audio ≤28 seconds."""
-    mime_type = MIME_MAP.get(ext, "audio/wav")
-    _, transcript = await _stt_single_chunk(_shared_http_client, audio_bytes, 0, filename, mime_type)
-    return transcript
-
-
-async def _transcribe_long_parallel(file_path: str) -> str:
-    """
-    Fully parallel chunked transcription for audio >28 seconds.
-    All FFmpeg chunk extractions are fired concurrently via asyncio.gather,
-    reducing total extraction time from N * extraction_time to max(extraction_time).
-    """
-    duration   = await get_audio_duration(file_path)
-    num_chunks = math.ceil(duration / CHUNK_SEC)
-    logger.info(f"Long audio {duration:.1f}s → {num_chunks} chunks → concurrent extraction + parallel STT")
-
-    chunk_paths = [file_path + f"_chunk_{i}.wav" for i in range(num_chunks)]
-
-    try:
-        # ── Extract ALL chunks concurrently ───────────────────────────────────
-        extraction_tasks = [
-            _extract_audio_chunk_async(file_path, i * CHUNK_SEC, CHUNK_SEC, chunk_paths[i])
-            for i in range(num_chunks)
-        ]
-        extraction_results = await asyncio.gather(*extraction_tasks)
-
-        # ── Read successful chunk files into memory ────────────────────────────
-        chunk_data: list[tuple[int, bytes]] = []
-        for i, (ok, chunk_path) in enumerate(zip(extraction_results, chunk_paths)):
-            if ok and os.path.exists(chunk_path):
-                with open(chunk_path, "rb") as fh:
-                    chunk_data.append((i, fh.read()))
-            else:
-                logger.warning(f"  Chunk {i} extraction failed — skipping")
-    finally:
-        for chunk_path in chunk_paths:
-            if os.path.exists(chunk_path):
-                try:
-                    os.unlink(chunk_path)
-                except Exception as exc:
-                    logger.warning(f"Failed to cleanup temp chunk {chunk_path}: {exc}")
-
-    if not chunk_data:
-        raise HTTPException(500, "Audio chunking failed — all chunks empty.")
-
-    # ── Transcribe all chunks concurrently ────────────────────────────────────
-    tasks = [_stt_single_chunk(_shared_http_client, data, idx) for idx, data in chunk_data]
-    results: list[tuple[int, str]] = await asyncio.gather(*tasks)
-
-    results.sort(key=lambda x: x[0])
-    joined = " ".join(text for _, text in results if text.strip())
-    logger.info(f"Parallel STT complete: {len(joined)} chars from {len(chunk_data)} chunks")
-    return joined
-
-
-async def _transcribe_groq_whisper(audio_bytes: bytes, filename: str, ext: str) -> str:
-    """Transcribe and translate audio directly to English using Groq Whisper translations endpoint."""
-    if not GROQ_KEY:
-        raise RuntimeError("GROQ_API_KEY is not configured.")
-
-    mime_type = MIME_MAP.get(ext, "audio/wav")
-    response = await _shared_http_client.post(
-        "https://api.groq.com/openai/v1/audio/translations",
-        headers={"Authorization": f"Bearer {GROQ_KEY}"},
-        files={"file": (filename, audio_bytes, mime_type)},
-        data={
-            "model": "whisper-large-v3",
-            "temperature": "0.0",
-            "response_format": "json"
-        },
-        timeout=60.0
-    )
-    if response.status_code == 200:
-        return response.json().get("text", "")
-    else:
-        raise RuntimeError(f"Groq Whisper API returned {response.status_code}: {response.text}")
-
-
-async def transcribe_audio(audio_bytes: bytes, filename: str) -> tuple[str, float]:
-    """
-    Master transcription dispatcher.
-    1. Async WAV silence stripping via FFmpeg (non-blocking, ~0.09s encode time).
-       Always runs — even on short audio — to guard against billable empty recordings.
-    2. Primary: Groq Whisper (cost-effective, fast).
-    3. Fallback: Chunked parallel Sarvam AI STT.
-    """
-    ext = os.path.splitext(filename)[1].lower() or ".m4a"
-
-    with tempfile.NamedTemporaryFile(suffix=ext, delete=False, dir=BASE_DIR) as tmp:
-        tmp.write(audio_bytes)
-        tmp_path = tmp.name
-
-    # Silence stripping always outputs to WAV for fast encoding
-    stripped_path = tmp_path + "_stripped.wav"
-
-    try:
-        original_duration = await get_audio_duration(tmp_path)
-        logger.info(f"Original audio duration: {original_duration:.1f}s | {len(audio_bytes)/1024:.0f}KB | ext={ext}")
-
-        success = False
-        if original_duration >= 5.0:
-            # Async silence removal — outputs PCM WAV (~0.09s regardless of input duration)
-            logger.info("Applying async FFmpeg silence-stripping (WAV output)...")
-            success = await _strip_silence_async(tmp_path, stripped_path)
-        else:
-            logger.info("Audio under 5s — skipping silence stripping")
-
-        if success:
-            active_path = stripped_path
-            duration = await get_audio_duration(stripped_path)
-            logger.info(f"Silence stripped! New duration: {duration:.1f}s (trimmed {original_duration - duration:.1f}s)")
-            with open(stripped_path, "rb") as f:
-                processed_bytes = f.read()
-            # Use .wav ext for STT MIME type lookup since output is always WAV
-            effective_ext = ".wav"
-            effective_filename = os.path.splitext(filename)[0] + ".wav"
-        else:
-            logger.warning("Silence stripping failed — falling back to original audio.")
-            active_path = tmp_path
-            duration = original_duration
-            processed_bytes = audio_bytes
-            effective_ext = ext
-            effective_filename = filename
-
-        # ── PRIMARY: Groq Whisper ──────────────────────────────────────────────
-        if GROQ_KEY:
-            try:
-                logger.info("Transcription [PRIMARY]: Trying Groq Whisper (translations)...")
-                transcript = await _transcribe_groq_whisper(processed_bytes, effective_filename, effective_ext)
-                if transcript.strip():
-                    logger.info("Groq Whisper transcription success.")
-                    return transcript, duration
-                else:
-                    logger.warning("Groq Whisper returned empty text. Trying Sarvam fallback...")
-            except Exception as e:
-                logger.warning(f"Groq Whisper transcription failed: {e}. Trying Sarvam fallback...")
-
-        # ── FALLBACK: Sarvam AI STT ────────────────────────────────────────────
-        logger.info("Transcription [FALLBACK]: Trying Sarvam AI...")
-        if duration <= SHORT_AUDIO_LIMIT_SEC:
-            transcript = await _transcribe_short(processed_bytes, effective_filename, effective_ext)
-        else:
-            transcript = await _transcribe_long_parallel(active_path)
-
-        return transcript, duration
-    finally:
-        if os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-        if os.path.exists(stripped_path):
-            os.unlink(stripped_path)
-
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# SARVAM AI — TRANSLATION
-# ─────────────────────────────────────────────────────────────────────────────
-async def _translate_one_chunk(client: httpx.AsyncClient, text: str) -> str:
-    """Translate a single text chunk to English (en-IN) via Sarvam Translate."""
-    if not text.strip():
-        return ""
-    try:
-        response = await client.post(
-            "https://api.sarvam.ai/translate",
-            headers={"api-subscription-key": SARVAM_KEY, "Content-Type": "application/json"},
-            json={
-                "input":                text,
-                "source_language_code": "auto",
-                "target_language_code": "en-IN",
-                "model":                "mayura:v1",
-                "enable_preprocessing": True,
-            },
-            timeout=20.0,
-        )
-        if response.status_code == 200:
-            return response.json().get("translated_text", text)
-        else:
-            logger.warning(f"Sarvam translate {response.status_code} — returning original text")
-            return text
-    except Exception as exc:
-        logger.error(f"Sarvam translate exception: {exc} — returning original text")
-        return text
-
-
-async def translate_to_english(transcript: str) -> str:
-    """Translate any Indian language transcript to English using Sarvam Translate."""
-    if not transcript.strip():
-        return transcript
-
-    if len(transcript) <= TRANSLATE_CHUNK_CHARS:
-        return await _translate_one_chunk(_shared_http_client, transcript)
-
-    chunks: list[str] = []
-    current = ""
-    sentences = re.split(r'(?<=[.!?।\n])\s*', transcript)
-
-    for sentence in sentences:
-        if not sentence.strip():
-            continue
-        if len(current) + len(sentence) + 1 <= TRANSLATE_CHUNK_CHARS:
-            current = (current + " " + sentence).strip()
-        else:
-            if current:
-                chunks.append(current)
-            current = sentence.strip()
-
-    if current:
-        chunks.append(current)
-
-    logger.info(f"Translating {len(transcript)} chars across {len(chunks)} parallel chunks")
-
-    tasks = [_translate_one_chunk(_shared_http_client, chunk) for chunk in chunks]
-    translated: list[str] = await asyncio.gather(*tasks)
-
-    return " ".join(translated)
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# GEMINI AI — CLINICAL INTELLIGENCE
-# ─────────────────────────────────────────────────────────────────────────────
 def _parse_gemini_response(text: str, schema_class):
     """Validate and parse Gemini response against a Pydantic schema."""
     cleaned = text.strip()

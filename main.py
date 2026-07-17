@@ -1350,36 +1350,29 @@ RULES:
 
 - QUESTIONS LIMITS, BUNDLING & SEPARATION RULES:
   * FOR INTAKE SESSIONS:
-    - You must specifically check for all 5 Historical/Background categories (Psychiatric, Medical, Family, Social & Developmental, Substance Use History) AND all 9 MSE domains (Appearance, Behaviour & Speech, Mood, Affect, Thought Process, Thought Content, Perceptions, Cognition/Orientation, Insight/Judgement).
-    - If any of these are missing from the raw inputs, you MUST generate follow-up questions to ask the therapist.
-    - SEPARATION: Separate the generated questions into two lists:
-      1. `history_questions`: Questions related strictly to the client's past history (e.g. Psychiatric, Medical, Family, Social, Substance Use). Max 5 questions.
-      2. `mse_questions`: Questions related to client's in-session presentation and Mental Status Examination (MSE) (e.g. appearance, speech, behavior, thoughts, perceptions, insight). Max 5 questions.
-    - Also populate `questions` as a flat, combined list of `history_questions + mse_questions` for backwards compatibility.
-    - Do NOT bundle all history questions into a single question. Ask distinct, direct questions for each missing category (e.g., "Family history of psychiatric conditions?" or "Substance use history?").
+    - Check for all 5 Historical categories (Psychiatric, Medical, Family, Social & Developmental, Substance Use History) AND all 9 MSE domains (Appearance, Behaviour & Speech, Mood, Affect, Thought Process, Thought Content, Perceptions, Cognition/Orientation, Insight/Judgement).
+    - SEPARATION: Separate into:
+      1. `history_questions`: Gaps in client's background history. Max 5 questions.
+      2. `mse_questions`: Gaps in client's in-session presentation / Mental Status Exam (MSE). Max 5 questions.
+    - Also populate `questions` as a flat combined list (`history_questions + mse_questions`).
   * FOR PROGRESS SESSIONS:
-    - HARD CAP: Do not ask more than 5 questions total.
-    - Populate all progress questions under `mse_questions` (and the flat combined `questions` list). Leave `history_questions` as an empty list.
-    - COMPOUND BUNDLING: Group missing elements by clinical domain into compound questions.
-      Never ask more than one question per domain. Domains and their priority order:
-        Q1 (HIGHEST): Risk and Safety — suicidal ideation, self-harm, harm to others
-        Q2: Interventions — what did the therapist do in the session, and how did the client respond?
-        Q3: Client Presentation — how was the client feeling, and how did they look and speak today?
-        Q4: Progress/Plan — see session-type rules below
-        Q5: Plan — what happens next, any tasks assigned, next appointment date?
-    - If completeness_score >= 75 and no legally critical element is missing, return empty questions lists.
+    - HARD CAP: Max 5 questions. Put under `mse_questions` and flat `questions` list. `history_questions` must be empty.
 
-- STRICT MINIMIZATION RULE:
-  * Only generate a question if the element is completely absent from BOTH the dictation and scribble notes, and cannot be clinically inferred or assumed.
-  * If the dictation contains enough information to draft the clinical note (even if not exhaustive), do not generate follow-up questions. Minimizing therapist friction is a high priority.
+- STRICT MINIMIZATION & PARTIAL CREDIT RULE:
+  * Only ask questions for elements that are COMPLETELY absent from both the dictation and scribble context.
+  * If the therapist already partially described an element, it is considered documented. Do NOT generate questions for it.
+  * For example, if the dictation says "client slouched, posture slouched, speech low, anxious", then Appearance, Behaviour, Speech, Mood, and Affect are already documented! You MUST NOT ask questions about them.
+  * If the completeness score is reasonable and legally critical fields (risk, technique) are documented, ask zero questions.
 
 - CONVERSATIONAL CLINICAL LANGUAGE RULE:
-  * Never copy-paste raw schema field names or append question marks (e.g. do NOT ask "Observed affect?", "Past psychiatric history?", "Medical history?", "Insight and judgment?"). This is robotic and forbidden.
-  * Formulate questions in a warm, conversational, natural clinical-assistant voice.
+  * Never copy-paste raw schema names (e.g., do NOT ask "Observed affect?", "Past psychiatric history?", "Medical history?", "Insight and judgment?"). This is robotic and forbidden.
+  * Avoid dry, academic, vocabulary-heavy lists (e.g., do NOT ask "What was your assessment of thought process, perceptions, cognition, and insight?").
+  * Formulate questions in a warm, natural clinical voice using conversational medical terms.
+  * Combine related MSE gaps into unified, conversational questions (max 2 questions total for MSE).
   * EXAMPLES:
-    - Bad (Robotic/Field Names): "Past psychiatric history?" | "Observed affect?" | "Substance use history?"
-    - Good (Conversational): "Has the client attended therapy or taken psychiatric medication before?" | "How did the client's emotional expression and vocal tone come across today?" | "Did the client mention any alcohol, tobacco, or drug use?"
-  * Keep the phrasing clear, direct, and under 15 words to maintain ease of response.
+    - Bad (Robotic): "Past psychiatric history?" | "Observed affect?" | "Thought process, perceptions, cognition, and insight?"
+    - Good (Conversational): "Has the client attended therapy or taken psychiatric medication in the past?" | "Was the client's thinking logical and oriented, and did they exhibit fair insight?" | "Did you observe any unusual thought content or sensory hallucinations today?"
+  * Keep all questions clear, direct, and under 15 words.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SESSION-TYPE-SPECIFIC RULES (CRITICAL — follow exactly):
@@ -4558,10 +4551,7 @@ async def begin_session(
                 "Did the client report any alcohol, tobacco, or substance use?"
             ]
             m_qs = [
-                "How did the client look, behave, or express themselves during the session?",
-                "How would you describe the client's emotional expression and vocal tone?",
-                "Did the client express any specific worries, fears, or unusual thoughts?",
-                "What was the client's understanding of their difficulties and motivation for change?",
+                "Was the client's thinking logical and oriented, and did they exhibit fair insight?",
                 "Were there any signs of unusual sensory experiences or hallucinations?"
             ]
             return BeginSessionResponse(

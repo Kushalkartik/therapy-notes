@@ -2633,28 +2633,67 @@
                                 </div>
                             </div>
 
+                            <!-- HISTORY OF PRESENT ILLNESS (Carlat HPI) -->
+                            ${note.hpi_section ? `
+                            <div class="doc-section">
+                                <div class="doc-section-title" style="display:flex;align-items:center;gap:0.5rem;">
+                                    HISTORY OF PRESENT ILLNESS
+                                    <span style="font-size:10px;font-weight:600;background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;padding:2px 8px;border-radius:99px;letter-spacing:0.5px;">CARLAT HPI</span>
+                                </div>
+                                ${note.hpi_section.baseline_functioning && note.hpi_section.baseline_functioning.toLowerCase() !== 'not reported' && note.hpi_section.baseline_functioning.toLowerCase() !== 'not reported in this session.' ? `
+                                <div class="doc-field">
+                                    <div class="doc-field-label">Baseline Functioning</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.baseline_functioning)}</div>
+                                </div>` : ''}
+                                ${note.hpi_section.symptom_onset && note.hpi_section.symptom_onset.toLowerCase() !== 'not reported' && note.hpi_section.symptom_onset.toLowerCase() !== 'not reported in this session.' ? `
+                                <div class="doc-field" style="margin-top:0.75rem;">
+                                    <div class="doc-field-label">Symptom Onset &amp; Timeline</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.symptom_onset)}</div>
+                                </div>` : ''}
+                                ${note.hpi_section.precipitating_event && note.hpi_section.precipitating_event.toLowerCase() !== 'not reported' && note.hpi_section.precipitating_event.toLowerCase() !== 'not reported in this session.' && note.hpi_section.precipitating_event.toLowerCase() !== 'no specific precipitating event identified in this session.' ? `
+                                <div class="doc-field" style="margin-top:0.75rem;">
+                                    <div class="doc-field-label">Precipitating Event</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.precipitating_event)}</div>
+                                </div>` : ''}
+                                ${note.hpi_section.symptom_course && note.hpi_section.symptom_course.toLowerCase() !== 'not reported' && note.hpi_section.symptom_course.toLowerCase() !== 'not reported in this session.' ? `
+                                <div class="doc-field" style="margin-top:0.75rem;">
+                                    <div class="doc-field-label">Course of Symptoms</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.symptom_course)}</div>
+                                </div>` : ''}
+                                ${note.hpi_section.functional_impact && note.hpi_section.functional_impact.toLowerCase() !== 'not reported' && note.hpi_section.functional_impact.toLowerCase() !== 'not reported in this session.' ? `
+                                <div class="doc-field" style="margin-top:0.75rem;">
+                                    <div class="doc-field-label">Functional Impact</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.functional_impact)}</div>
+                                </div>` : ''}
+                                ${note.hpi_section.why_now && note.hpi_section.why_now.toLowerCase() !== 'not reported' && note.hpi_section.why_now.toLowerCase() !== 'not reported in this session.' ? `
+                                <div class="doc-field" style="margin-top:0.75rem;">
+                                    <div class="doc-field-label">Reason for Seeking Help Now</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section.why_now)}</div>
+                                </div>` : ''}
+                            </div>` : ''}
+
                             <!-- PAST HISTORY -->
                             <div class="doc-section">
                                 <div class="doc-section-title">PAST HISTORY</div>
                                 <div class="doc-field">
                                     <div class="doc-field-label">Psychiatric History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.psychiatric_history : 'Not documented')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.psychiatric_history : 'Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization.')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 0.75rem;">
                                     <div class="doc-field-label">Medical History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.medical_history : 'Not documented')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.medical_history : 'No significant medical history reported.')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 0.75rem;">
                                     <div class="doc-field-label">Family History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.family_history : 'Not documented')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.family_history : 'No family mental health history disclosed in this session.')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 0.75rem;">
                                     <div class="doc-field-label">Social &amp; Developmental History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.social_developmental_history : 'Not documented')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.social_developmental_history : 'Not reported')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top: 0.75rem;">
                                     <div class="doc-field-label">Substance Use History</div>
-                                    <div class="doc-field-value">${escapeHtml(hist ? hist.substance_use_history : 'Not documented')}</div>
+                                    <div class="doc-field-value">${escapeHtml(hist ? hist.substance_use_history : 'Client denied any current or past substance use.')}</div>
                                 </div>
                             </div>
                         </div>
@@ -2734,6 +2773,37 @@
                                     </div>
                                 </div>` : ''}
                             </div>
+
+                            <!-- 4Ps FORMULATION (Carlat Model) — Intake Only -->
+                            ${note.four_ps_formulation ? `
+                            <div class="doc-section">
+                                <div class="doc-section-title" style="display:flex;align-items:center;gap:0.5rem;">
+                                    CLINICAL FORMULATION
+                                    <span style="font-size:10px;font-weight:600;background:linear-gradient(135deg,#059669,#0d9488);color:#fff;padding:2px 8px;border-radius:99px;letter-spacing:0.5px;">4Ps MODEL</span>
+                                </div>
+                                <div class="doc-field-grid">
+                                    ${note.four_ps_formulation.predisposing_factors && note.four_ps_formulation.predisposing_factors.toLowerCase() !== 'not reported' && note.four_ps_formulation.predisposing_factors.toLowerCase() !== 'no historical predisposing factors reported in this session.' ? `
+                                    <div class="doc-field">
+                                        <div class="doc-field-label" style="color:#7c3aed;">&#x2B21; Predisposing</div>
+                                        <div class="doc-field-value">${escapeHtml(note.four_ps_formulation.predisposing_factors)}</div>
+                                    </div>` : ''}
+                                    ${note.four_ps_formulation.precipitating_factors && note.four_ps_formulation.precipitating_factors.toLowerCase() !== 'not reported' && note.four_ps_formulation.precipitating_factors.toLowerCase() !== 'no specific precipitating stressors identified.' ? `
+                                    <div class="doc-field">
+                                        <div class="doc-field-label" style="color:#dc2626;">&#x2B21; Precipitating</div>
+                                        <div class="doc-field-value">${escapeHtml(note.four_ps_formulation.precipitating_factors)}</div>
+                                    </div>` : ''}
+                                    ${note.four_ps_formulation.perpetuating_factors && note.four_ps_formulation.perpetuating_factors.toLowerCase() !== 'not reported' && note.four_ps_formulation.perpetuating_factors.toLowerCase() !== 'no perpetuating factors identified in this session.' ? `
+                                    <div class="doc-field">
+                                        <div class="doc-field-label" style="color:#d97706;">&#x2B21; Perpetuating</div>
+                                        <div class="doc-field-value">${escapeHtml(note.four_ps_formulation.perpetuating_factors)}</div>
+                                    </div>` : ''}
+                                    ${note.four_ps_formulation.protective_factors && note.four_ps_formulation.protective_factors.toLowerCase() !== 'not reported' && note.four_ps_formulation.protective_factors.toLowerCase() !== 'no protective factors explicitly reported in this session.' ? `
+                                    <div class="doc-field">
+                                        <div class="doc-field-label" style="color:#059669;">&#x2B21; Protective</div>
+                                        <div class="doc-field-value">${escapeHtml(note.four_ps_formulation.protective_factors)}</div>
+                                    </div>` : ''}
+                                </div>
+                            </div>` : ''}
 
                             <!-- CLINICAL ASSESSMENT -->
                             <div class="doc-section">

@@ -757,21 +757,66 @@ class SessionMetadataSchema(BaseModel):
     documentation_standard: str
 
 
-class PastHistorySchema(BaseModel):
-    psychiatric_history: str = "Not documented"
-    medical_history: str = "Not documented"
-    family_history: str = "Not documented"
-    social_developmental_history: str = "Not documented"
-    substance_use_history: str = "Not documented"
+class HPISection(BaseModel):
+    """
+    History of Present Illness — Carlat-compliant chronological narrative structure.
+    (Carlat, D.J., The Psychiatric Interview: A Practical Guide, 4th ed.)
+    """
+    baseline_functioning: str = "Not reported"
+    symptom_onset: str = "Not reported"
+    precipitating_event: str = "Not reported"
+    symptom_course: str = "Not reported"
+    functional_impact: str = "Not reported"
+    why_now: str = "Not reported"
 
     @classmethod
     def create_default(cls):
         return cls(
-            psychiatric_history="Not documented",
-            medical_history="Not documented",
-            family_history="Not documented",
-            social_developmental_history="Not documented",
-            substance_use_history="Not documented"
+            baseline_functioning="Not reported",
+            symptom_onset="Not reported",
+            precipitating_event="Not reported",
+            symptom_course="Not reported",
+            functional_impact="Not reported",
+            why_now="Not reported",
+        )
+
+
+class FourPsFormulation(BaseModel):
+    """
+    4Ps Case Formulation — Carlat-compliant biopsychosocial model.
+    Predisposing / Precipitating / Perpetuating / Protective
+    (Carlat, D.J., The Psychiatric Interview: A Practical Guide, 4th ed.)
+    """
+    predisposing_factors: str = "Not reported"
+    precipitating_factors: str = "Not reported"
+    perpetuating_factors: str = "Not reported"
+    protective_factors: str = "Not reported"
+
+    @classmethod
+    def create_default(cls):
+        return cls(
+            predisposing_factors="Not reported",
+            precipitating_factors="Not reported",
+            perpetuating_factors="Not reported",
+            protective_factors="Not reported",
+        )
+
+
+class PastHistorySchema(BaseModel):
+    psychiatric_history: str = "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
+    medical_history: str = "No significant medical history reported."
+    family_history: str = "No family mental health history disclosed in this session."
+    social_developmental_history: str = "Not reported"
+    substance_use_history: str = "Client denied any current or past substance use."
+
+    @classmethod
+    def create_default(cls):
+        return cls(
+            psychiatric_history="Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization.",
+            medical_history="No significant medical history reported.",
+            family_history="No family mental health history disclosed in this session.",
+            social_developmental_history="Not reported",
+            substance_use_history="Client denied any current or past substance use.",
         )
 
 
@@ -1161,7 +1206,9 @@ class PlanSchema(BaseModel):
 
 class ClinicalNoteSchema(BaseModel):
     session_metadata: SessionMetadataSchema
-    past_history: PastHistorySchema | None = None  # None for progress notes
+    past_history: PastHistorySchema | None = None        # None for progress notes
+    hpi_section: Optional[HPISection] = None             # Carlat HPI — intake only
+    four_ps_formulation: Optional[FourPsFormulation] = None  # Carlat 4Ps — intake only
     client_presentation: ClientPresentationSchema
     risk_assessment: RiskAssessmentSchema
     clinical_assessment: ClinicalAssessmentSchema
@@ -1179,6 +1226,10 @@ class ClinicalNoteSchema(BaseModel):
             self.clinical_assessment.response_to_intervention = "Not applicable (Initial/Intake Session)"
             if self.past_history is None:
                 self.past_history = PastHistorySchema.create_default()
+            if self.hpi_section is None:
+                self.hpi_section = HPISection.create_default()
+            if self.four_ps_formulation is None:
+                self.four_ps_formulation = FourPsFormulation.create_default()
         return self
 
 
@@ -1350,9 +1401,9 @@ RULES:
 
 - QUESTIONS LIMITS, BUNDLING & SEPARATION RULES:
   * FOR INTAKE SESSIONS:
-    - Check for all 5 Historical categories (Psychiatric, Medical, Family, Social & Developmental, Substance Use History) AND all 9 MSE domains (Appearance, Behaviour & Speech, Mood, Affect, Thought Process, Thought Content, Perceptions, Cognition/Orientation, Insight/Judgement).
+    - Check for ALL History of Present Illness elements (Symptom Onset, Course, Functional Impact, Precipitating Event, Reason for Seeking Help) AND all 5 Background History categories (Psychiatric, Medical, Family, Social & Developmental, Substance Use History) AND all 9 MSE domains (Appearance, Behaviour & Speech, Mood, Affect, Thought Process, Thought Content, Perceptions, Cognition/Orientation, Insight/Judgement).
     - SEPARATION: Separate into:
-      1. `history_questions`: Gaps in client's background history. Max 5 questions.
+      1. `history_questions`: Gaps in HPI timeline AND background history. Max 5 questions total. PRIORITISE HPI questions (onset, course, functional impact, precipitating event, why now) over background history questions.
       2. `mse_questions`: Gaps in client's in-session presentation / Mental Status Exam (MSE). Max 5 questions.
     - Also populate `questions` as a flat combined list (`history_questions + mse_questions`).
   * FOR PROGRESS SESSIONS:
@@ -1370,9 +1421,10 @@ RULES:
   * Formulate questions in a warm, natural clinical voice using conversational medical terms.
   * Combine related MSE gaps into unified, conversational questions (max 2 questions total for MSE).
   * EXAMPLES:
-    - Bad (Robotic): "Past psychiatric history?" | "Observed affect?" | "Thought process, perceptions, cognition, and insight?"
-    - Good (Conversational): "Has the client attended therapy or taken psychiatric medication in the past?" | "Was the client's thinking logical and oriented, and did they exhibit fair insight?" | "Did you observe any unusual thought content or sensory hallucinations today?"
-  * Keep all questions clear, direct, and under 15 words.
+    - Bad (Robotic): "Past psychiatric history?" | "Observed affect?" | "Symptom onset?" | "Precipitating factors?"
+    - Good (Conversational HPI): "When did the client first notice these difficulties, and what was happening in their life at that time?" | "How have these symptoms changed or progressed since they began?" | "How have these difficulties affected the client's daily life — their studies, sleep, and relationships?"
+    - Good (Conversational Background): "Has the client attended therapy or taken psychiatric medication in the past?" | "Was the client's thinking logical and oriented, and did they exhibit fair insight?"
+  * Keep all questions warm, natural, and under 20 words.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SESSION-TYPE-SPECIFIC RULES (CRITICAL — follow exactly):
@@ -1391,12 +1443,19 @@ INTAKE_COMPLETENESS_ELEMENTS = """
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ADDITIONAL MANDATORY ELEMENTS FOR INTAKE/INITIAL SESSIONS:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-13. PAST PSYCHIATRIC HISTORY  — Any previous therapy, psychiatric hospitalisation, or psychotropic medication?
-14. MEDICAL HISTORY           — Any physical health conditions relevant to the presentation?
-15. FAMILY MENTAL HEALTH HISTORY — Relevant family history of mental health conditions?
-16. SOCIAL & DEVELOPMENTAL HISTORY — Relevant developmental milestones, peer relationships, or family upbringing?
-17. SUBSTANCE USE HISTORY      — Any alcohol, tobacco, or drug use history?
-18. SYMPTOM ONSET & DURATION  — When did symptoms begin? What specifically triggered help-seeking at this time?
+SECTION A — HISTORY OF PRESENT ILLNESS (Carlat Chronological Narrative):
+13. SYMPTOM ONSET & TIMELINE  — When did the client first notice these difficulties, and what was happening in their life at that point? Was the onset sudden or gradual?
+14. SYMPTOM COURSE & PROGRESSION — How have the symptoms changed or progressed since they first began? Are they continuous, episodic, or worsening?
+15. FUNCTIONAL IMPACT          — How have these difficulties affected the client's daily life — their studies or work, sleep, appetite, and relationships?
+16. PRECIPITATING EVENT        — Was there a specific life event, change, or stressor that coincided with when the symptoms began or worsened?
+17. REASON FOR SEEKING HELP NOW — What specifically led the client to seek help at this point in time, rather than earlier?
+
+SECTION B — BACKGROUND HISTORY:
+18. PAST PSYCHIATRIC HISTORY  — Has the client attended therapy, taken psychiatric medication, or been hospitalised for a mental health concern in the past?
+19. MEDICAL HISTORY           — Does the client have any physical health conditions or ongoing medications relevant to the current presentation?
+20. FAMILY MENTAL HEALTH HISTORY — Is there any family history of mental health conditions worth noting?
+21. SOCIAL & DEVELOPMENTAL HISTORY — Can you share anything about the client's upbringing, school experience, peer relationships, or family environment?
+22. SUBSTANCE USE HISTORY      — Has the client used alcohol, tobacco, or any other substances, currently or in the past?
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"""
 
 PROGRESS_COMPLETENESS_ELEMENTS = """"""
@@ -1688,12 +1747,57 @@ CLIENT PRESENTATION:
   thought_content: Apply R2.
   insight_and_judgement: Apply R9.
 
-BACKGROUND HISTORY (for clinical_formulation only):
-  If ANY of the following is explicitly mentioned in the inputs, include it in
-  clinical_formulation (predisposing sentence): family psychiatric history, past therapy
-  or hospitalisation, medical history, childhood or developmental history.
-  If NOT mentioned → do NOT write it. Do NOT write negation statements like "no family history".
-  Do NOT invent or infer any historical detail.
+PAST HISTORY FIELDS (past_history object — extractive, narrative format):
+  Write each field as a complete clinical narrative sentence. Do NOT write "Not documented".
+  - psychiatric_history: Begin "Client reported..." or "Client denied any prior..."
+      Document ALL mentioned therapy, psychiatric medication, hospitalisation, counselling.
+      If none mentioned: "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
+  - medical_history: Begin "Client reported..." or "No significant medical history reported."
+      Document ALL physical health conditions, ongoing medications, or relevant medical diagnoses.
+      If none mentioned: "No significant medical history reported."
+  - family_history: Document ANY family mental health or psychiatric history mentioned.
+      If none mentioned: "No family mental health history disclosed in this session."
+  - social_developmental_history: Document childhood, schooling, peer relationships, family upbringing, employment.
+      If none mentioned: "Not reported in this session."
+  - substance_use_history: Begin "Client reported..." or "Client denied..."
+      If none mentioned: "Client denied any current or past substance use."
+
+HISTORY OF PRESENT ILLNESS (hpi_section object — Carlat chronological narrative):
+  Populate ALL six fields. Be extractive — only document what is stated in the dictation.
+  - baseline_functioning: One sentence on how the client was functioning BEFORE current symptoms began.
+      e.g. "Prior to current difficulties, client was functioning adequately with regular academic attendance and social engagement."
+      If not mentioned: "Not reported in this session."
+  - symptom_onset: When did the symptoms first appear? Was onset gradual or acute?
+      Include approximate timeframe. e.g. "Symptoms first emerged approximately three months ago with a gradual onset."
+      If not mentioned: "Not reported in this session."
+  - precipitating_event: The specific life event or stressor that triggered or coincided with onset.
+      LIFE-EVENT RECOGNITION: Use the exact same detection rule as for clinical_formulation.
+      e.g. "Symptom onset coincided with commencement of final-year academic examinations and heightened parental expectations."
+      If not mentioned: "No specific precipitating event identified in this session."
+  - symptom_course: How have the symptoms changed since onset? Continuous, episodic, worsening, fluctuating?
+      e.g. "Since onset, symptoms have followed a progressive course with increasing severity during examination periods."
+      If not mentioned: "Not reported in this session."
+  - functional_impact: How are symptoms affecting daily life? (Academic/work, sleep, appetite, social, relationships)
+      e.g. "Client reports significant impact on academic performance, reduced sleep quality, and social withdrawal from peers."
+      If not mentioned: "Not reported in this session."
+  - why_now: Why is the client seeking help at THIS specific point in time?
+      e.g. "Client sought help at this time following academic failure in mid-semester examinations and increasing distress."
+      If not mentioned: "Not reported in this session."
+
+4Ps CASE FORMULATION (four_ps_formulation object — Carlat 4Ps model):
+  Document ONLY what is explicitly stated. Do NOT invent or infer.
+  - predisposing_factors: Long-term biological, psychological, or social vulnerabilities BEFORE this episode.
+      Include: family psychiatric history, past trauma, personality traits, developmental history.
+      If none explicitly mentioned: "No historical predisposing factors reported in this session."
+  - precipitating_factors: The specific event(s) or stressor(s) that triggered the current episode.
+      Include timeframe. Be specific and extractive.
+      If not mentioned: "No specific precipitating stressors identified."
+  - perpetuating_factors: What is maintaining or worsening the current presentation?
+      Include: ongoing stressors, avoidance behaviours, lack of support, maladaptive coping.
+      If not mentioned: "No perpetuating factors identified in this session."
+  - protective_factors: Strengths, resources, and resilience factors supporting recovery.
+      Include: family support, motivation, insight, coping skills, social network.
+      If not mentioned: "No protective factors explicitly reported in this session."
 
 RISK BASELINE:
   suicidal_ideation: Document exactly what the therapist said. If denied: "Client denied SI."
@@ -1702,8 +1806,15 @@ RISK BASELINE:
   risk_level: Low / Moderate / High — based only on what was explicitly assessed.
   protective_factors: Apply R6.
   safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.
+  CRITICAL NARRATIVE CONSISTENCY RULE: The clinical_reasoning narrative MUST strictly reflect the boolean values.
+    — If safety_plan_discussed = false → Do NOT write "a safety plan was discussed" in clinical_reasoning.
+    — If crisis_resources_provided = false → Do NOT write "crisis resources were provided" in clinical_reasoning.
+    — If crisis_helpline_shared = false → Do NOT write "a crisis helpline was shared" in clinical_reasoning.
+    Violating this rule constitutes hallucination and is forbidden.
 
 PRELIMINARY FORMULATION (3P model — three sentences):
+  NOTE: A full 4Ps formulation is also captured in the four_ps_formulation object above. The
+  clinical_formulation field here provides a concise 3-sentence narrative summary for the clinical note.
   clinical_formulation:
     Sentence 1 (Predisposing): Write ONLY what was explicitly mentioned about background
       vulnerabilities. If nothing mentioned: "No historical predisposing factors reported."
@@ -1924,6 +2035,25 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         hist_lines.append(f"SESSION TYPE: {note.session_metadata.session_type.upper()}")
         hist_lines.append(f"DOCUMENTATION STANDARD: {note.session_metadata.documentation_standard.upper()}\n")
 
+        # ── History of Present Illness (Carlat HPI Framework) ──
+        hpi = note.hpi_section
+        NOT_REPORTED = ("not reported", "not reported in this session.", "not reported in this session")
+        if hpi:
+            hist_lines.append("HISTORY OF PRESENT ILLNESS (HPI):")
+            if hpi.baseline_functioning.strip().lower() not in NOT_REPORTED:
+                hist_lines.append(f"  * Baseline Functioning: {_clean(hpi.baseline_functioning)}")
+            if hpi.symptom_onset.strip().lower() not in NOT_REPORTED:
+                hist_lines.append(f"  * Symptom Onset: {_clean(hpi.symptom_onset)}")
+            if hpi.precipitating_event.strip().lower() not in ("no specific precipitating event identified in this session.", "no specific precipitating event identified in this session", "not reported", "not reported in this session."):
+                hist_lines.append(f"  * Precipitating Event: {_clean(hpi.precipitating_event)}")
+            if hpi.symptom_course.strip().lower() not in NOT_REPORTED:
+                hist_lines.append(f"  * Course of Symptoms: {_clean(hpi.symptom_course)}")
+            if hpi.functional_impact.strip().lower() not in NOT_REPORTED:
+                hist_lines.append(f"  * Functional Impact: {_clean(hpi.functional_impact)}")
+            if hpi.why_now.strip().lower() not in NOT_REPORTED:
+                hist_lines.append(f"  * Reason for Seeking Help: {_clean(hpi.why_now)}")
+            hist_lines.append("")
+
         if hist:
             hist_lines.append("PAST HISTORY:")
             hist_lines.append(f"  * Psychiatric History: {_clean(hist.psychiatric_history)}")
@@ -2007,10 +2137,26 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
 
         lines.append("\n".join(risk_lines))
 
+        # CLINICAL FORMULATION (4Ps) — Carlat model
+        fps = note.four_ps_formulation
+        NOT_REPORTED_4P = ("not reported", "not reported in this session.", "no historical predisposing factors reported in this session.", "no specific precipitating stressors identified.", "no perpetuating factors identified in this session.", "no protective factors explicitly reported in this session.")
+        if fps:
+            fps_lines = ["CLINICAL FORMULATION (4Ps MODEL):"]
+            if fps.predisposing_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"- PREDISPOSING FACTORS: {_clean(fps.predisposing_factors)}")
+            if fps.precipitating_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"- PRECIPITATING FACTORS: {_clean(fps.precipitating_factors)}")
+            if fps.perpetuating_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"- PERPETUATING FACTORS: {_clean(fps.perpetuating_factors)}")
+            if fps.protective_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"- PROTECTIVE FACTORS: {_clean(fps.protective_factors)}")
+            if len(fps_lines) > 1:
+                lines.append("\n".join(fps_lines))
+
         # ASSESSMENT Heading
         assessment_lines = ["ASSESSMENT:"]
         if a.clinical_formulation.strip():
-            assessment_lines.append(f"- CLINICAL FORMULATION: {_clean(a.clinical_formulation)}")
+            assessment_lines.append(f"- CLINICAL FORMULATION SUMMARY: {_clean(a.clinical_formulation)}")
         if a.working_diagnosis.strip():
             assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
         lines.append("\n".join(assessment_lines))
@@ -2886,33 +3032,43 @@ def clean_hallucinated_history(note: ClinicalNoteSchema, transcript: str, scribb
         note.client_presentation.significant_themes = cleaned_themes
 
     if note.past_history:
+        # Default narrative phrases that are acceptable — do NOT reset them
+        PSYCH_DEFAULT = "client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
+        MED_DEFAULT   = "no significant medical history reported."
+        FAM_DEFAULT   = "no family mental health history disclosed in this session."
+        SUB_DEFAULT   = "client denied any current or past substance use."
+
         # Check psychiatric history
-        if note.past_history.psychiatric_history.lower() != "not documented":
+        psych_val_lower = note.past_history.psychiatric_history.lower().strip()
+        if psych_val_lower not in ("not documented", PSYCH_DEFAULT):
             psych_reqs = ["past therapy", "previous therapy", "psychiatric history", "prior treatment", "medication", "hospital", "psychiatrist", "counseling", "counselor", "therapist", "treatment"]
             if not any(req in raw_inputs for req in psych_reqs):
-                logger.warning("Detected hallucinated psychiatric_history. Resetting to default.")
-                note.past_history.psychiatric_history = "Not documented"
-                
+                logger.warning("Detected hallucinated psychiatric_history. Resetting to narrative default.")
+                note.past_history.psychiatric_history = "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
+
         # Check medical history
-        if note.past_history.medical_history.lower() != "not documented":
+        med_val_lower = note.past_history.medical_history.lower().strip()
+        if med_val_lower not in ("not documented", MED_DEFAULT):
             med_reqs = ["medical history", "hospital", "illness", "surgery", "disease", "medication", "doctor", "physical", "health", "somatic", "chronic"]
             if not any(req in raw_inputs for req in med_reqs):
-                logger.warning("Detected hallucinated medical_history. Resetting to default.")
-                note.past_history.medical_history = "Not documented"
+                logger.warning("Detected hallucinated medical_history. Resetting to narrative default.")
+                note.past_history.medical_history = "No significant medical history reported."
 
         # Check family history
-        if note.past_history.family_history.lower() != "not documented":
+        fam_val_lower = note.past_history.family_history.lower().strip()
+        if fam_val_lower not in ("not documented", FAM_DEFAULT):
             fam_reqs = ["family", "parent", "mother", "father", "brother", "sister", "sibling", "uncle", "aunt", "genetic", "inherit", "home", "relative"]
             if not any(req in raw_inputs for req in fam_reqs):
-                logger.warning("Detected hallucinated family_history. Resetting to default.")
-                note.past_history.family_history = "Not documented"
+                logger.warning("Detected hallucinated family_history. Resetting to narrative default.")
+                note.past_history.family_history = "No family mental health history disclosed in this session."
 
         # Check substance use history
-        if note.past_history.substance_use_history.lower() != "not documented":
+        sub_val_lower = note.past_history.substance_use_history.lower().strip()
+        if sub_val_lower not in ("not documented", SUB_DEFAULT):
             sub_reqs = ["substance", "alcohol", "drug", "smoke", "drink", "beer", "wine", "marijuana", "weed", "nicotine", "cigarette", "tobacco", "use", "abuse", "addiction"]
             if not any(req in raw_inputs for req in sub_reqs):
-                logger.warning("Detected hallucinated substance_use_history. Resetting to default.")
-                note.past_history.substance_use_history = "Not documented"
+                logger.warning("Detected hallucinated substance_use_history. Resetting to narrative default.")
+                note.past_history.substance_use_history = "Client denied any current or past substance use."
         
     return note
 
@@ -3286,13 +3442,64 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="insight_and_judgement">Apply R9.</field>
 </client_presentation_rules>
 
-<background_history_rules>
-  If ANY of the following is explicitly mentioned in the inputs, include it in clinical_formulation
-  (predisposing sentence): family psychiatric history, past therapy or hospitalisation, medical history,
-  childhood or developmental history.
-  If NOT mentioned — do NOT write it. Do NOT write negation statements like "no family history."
-  Do NOT invent or infer any historical detail.
-</background_history_rules>
+<past_history_rules>
+  Write each past_history field as a complete narrative clinical sentence. Never output "Not documented".
+  <field name="psychiatric_history">Begin "Client reported..." or "Client denied any prior..."
+    Document ALL mentioned therapy, psychiatric medication, hospitalisation, counselling.
+    Default if none mentioned: "Client denied any prior psychiatric treatment, therapy, or psychiatric hospitalization."
+  </field>
+  <field name="medical_history">Document all physical health conditions, ongoing medications, relevant medical diagnoses.
+    Default if none mentioned: "No significant medical history reported."
+  </field>
+  <field name="family_history">Document any family mental health or psychiatric history mentioned.
+    Default if none mentioned: "No family mental health history disclosed in this session."
+  </field>
+  <field name="social_developmental_history">Document childhood, schooling, peer relationships, family upbringing, employment.
+    Default if none mentioned: "Not reported in this session."
+  </field>
+  <field name="substance_use_history">Begin "Client reported..." or "Client denied any..."
+    Default if none mentioned: "Client denied any current or past substance use."
+  </field>
+</past_history_rules>
+
+<hpi_section_rules>
+  Carlat HPI — chronological narrative. Populate ALL six fields. Be extractive only.
+  <field name="baseline_functioning">One sentence on client functioning BEFORE current episode.
+    Default: "Not reported in this session."
+  </field>
+  <field name="symptom_onset">When did symptoms first appear? Gradual or acute? Include timeframe.
+    Default: "Not reported in this session."
+  </field>
+  <field name="precipitating_event">Specific life event or stressor that triggered or coincided with onset.
+    Apply LIFE-EVENT RECOGNITION: any life event with a timeframe counts.
+    Default: "No specific precipitating event identified in this session."
+  </field>
+  <field name="symptom_course">How have symptoms changed since onset? Continuous/episodic/worsening/fluctuating?
+    Default: "Not reported in this session."
+  </field>
+  <field name="functional_impact">How are symptoms affecting daily life? Cover: academic/work, sleep, appetite, social, relationships.
+    Default: "Not reported in this session."
+  </field>
+  <field name="why_now">Why is the client seeking help at THIS specific point in time?
+    Default: "Not reported in this session."
+  </field>
+</hpi_section_rules>
+
+<four_ps_formulation_rules>
+  Carlat 4Ps Case Formulation. Document ONLY what is explicitly stated. Do NOT invent.
+  <field name="predisposing_factors">Long-term vulnerabilities before this episode (family history, trauma, personality, development).
+    Default if none mentioned: "No historical predisposing factors reported in this session."
+  </field>
+  <field name="precipitating_factors">Specific event(s) or stressor(s) that triggered the current episode. Include timeframe.
+    Default if none: "No specific precipitating stressors identified."
+  </field>
+  <field name="perpetuating_factors">What is maintaining or worsening the current presentation? (ongoing stressors, avoidance, poor support, maladaptive coping)
+    Default if none: "No perpetuating factors identified in this session."
+  </field>
+  <field name="protective_factors">Strengths and resilience factors supporting recovery (family support, motivation, insight, coping skills).
+    Default if none: "No protective factors explicitly reported in this session."
+  </field>
+</four_ps_formulation_rules>
 
 <risk_baseline_rules>
   <field name="suicidal_ideation_status">Must be exactly one of: "Absent" / "Ideation Phase (Passive/Thinking)" / "Planning Phase" / "Active Intent"</field>
@@ -3304,6 +3511,12 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="protective_factors">Apply R6.</field>
   <field name="safety_plan_details">Detail the specific steps/coping mechanisms discussed, or "Not required based on risk assessment".</field>
   <field name="booleans">safety_plan_discussed / crisis_resources_provided / crisis_helpline_shared: Apply R8 booleans.</field>
+  <field name="clinical_reasoning_consistency">CRITICAL: clinical_reasoning narrative MUST reflect the boolean values.
+    If safety_plan_discussed=false, do NOT mention a safety plan was discussed in clinical_reasoning.
+    If crisis_resources_provided=false, do NOT mention crisis resources were provided in clinical_reasoning.
+    If crisis_helpline_shared=false, do NOT mention a helpline was shared in clinical_reasoning.
+    Violating this rule is hallucination and is forbidden.
+  </field>
 </risk_baseline_rules>
 
 <formulation_rules>

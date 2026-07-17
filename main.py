@@ -1401,21 +1401,21 @@ RULES:
 
 - QUESTIONS LIMITS, BUNDLING & SEPARATION RULES:
   * FOR INTAKE SESSIONS:
-    - The history section of an intake note has 10 mandatory elements:
-        HPI: (1) Symptom Onset & Timeline, (2) Precipitating Event, (3) Course of Symptoms, (4) Functional Impact, (5) Reason for Seeking Help Now
-        Background: (6) Psychiatric History, (7) Medical History, (8) Family History, (9) Social & Developmental History, (10) Substance Use History
-    - ALL 10 MUST be documented. If any are missing from the dictation/scribble, ask about them.
-    - HARD LIMIT: Max 5 history questions. You MUST merge related topics into single questions to stay within 5.
-    - MANDATORY MERGING STRATEGY (use this exact grouping pattern):
-        Q1 (if missing): Merge symptom onset + precipitating event + baseline → "When did these difficulties begin, what was happening in the client's life at that time, and was there a specific event that triggered or worsened things?"
-        Q2 (if missing): Merge symptom course + functional impact + why now → "How have these symptoms progressed since they began, how are they affecting the client's day-to-day life, and what led the client to seek help at this point?"
-        Q3 (if missing): Psychiatric history → "Has the client previously attended therapy, taken psychiatric medication, or been hospitalised for any mental health concern?"
-        Q4 (if missing): Merge medical history + family history → "Does the client have any significant physical health conditions or current medications, and is there any family history of mental health difficulties?"
-        Q5 (if missing): Merge social/developmental history + substance use → "Can you share anything about the client's upbringing, family background, and relationships, and has the client used alcohol, tobacco, or any other substances?"
-    - If some elements were already captured, only ask questions for the missing ones, still merging to stay within 5.
+    - An intake note requires 10 history elements across two groups:
+        HPI GROUP: (1) Symptom Onset & Timeline, (2) Precipitating Event, (3) Course of Symptoms, (4) Functional Impact, (5) Reason for Seeking Help Now
+        BACKGROUND GROUP: (6) Psychiatric History, (7) Medical History, (8) Family History, (9) Social & Developmental History, (10) Substance Use History
+    - PARTIAL CREDIT RULE (critical): If the therapist already mentioned or partially described any of these elements in the dictation OR scribble context, consider it documented. Do NOT ask about it.
+    - ONLY ask about elements that are completely absent from both the dictation and scribble context.
+    - If all 10 elements are already documented, generate ZERO history questions.
+    - QUESTION GENERATION RULES (when some elements are missing):
+        * Group the missing elements logically and merge related ones into a single warm, conversational question.
+        * Do NOT generate one question per missing element — merge wherever natural.
+        * Typical merges: onset+precipitating together, course+functional+why-now together, medical+family together, social/developmental+substance use together.
+        * HARD CAP: Max 5 history questions total, even if all 10 are missing.
+        * Questions must sound like a clinical colleague naturally asking — NOT like reading out field names.
     - SEPARATION: Separate into:
-      1. `history_questions`: All merged history/HPI gap questions (max 5 total).
-      2. `mse_questions`: Gaps in client's in-session MSE presentation (max 5 questions).
+      1. `history_questions`: Questions about missing HPI and/or background history elements. Max 5.
+      2. `mse_questions`: Questions about gaps in the client's in-session MSE presentation. Max 5.
     - Also populate `questions` as a flat combined list (`history_questions + mse_questions`).
   * FOR PROGRESS SESSIONS:
     - HARD CAP: Max 5 questions. Put under `mse_questions` and flat `questions` list. `history_questions` must be empty.
@@ -1427,15 +1427,19 @@ RULES:
   * If the completeness score is reasonable and legally critical fields (risk, technique) are documented, ask zero questions.
 
 - CONVERSATIONAL CLINICAL LANGUAGE RULE:
-  * Never copy-paste raw schema names (e.g., do NOT ask "Observed affect?", "Past psychiatric history?", "Medical history?", "Insight and judgment?"). This is robotic and forbidden.
-  * Avoid dry, academic, vocabulary-heavy lists (e.g., do NOT ask "What was your assessment of thought process, perceptions, cognition, and insight?").
-  * Formulate questions in a warm, natural clinical voice using conversational medical terms.
-  * Combine related MSE gaps into unified, conversational questions (max 2 questions total for MSE).
-  * EXAMPLES:
-    - Bad (Robotic): "Past psychiatric history?" | "Observed affect?" | "Symptom onset?" | "Precipitating factors?"
-    - Good (Conversational HPI): "When did the client first notice these difficulties, and what was happening in their life at that time?" | "How have these symptoms changed or progressed since they began?" | "How have these difficulties affected the client's daily life — their studies, sleep, and relationships?"
-    - Good (Conversational Background): "Has the client attended therapy or taken psychiatric medication in the past?" | "Was the client's thinking logical and oriented, and did they exhibit fair insight?"
-  * Keep all questions warm, natural, and under 20 words.
+  * Never copy-paste raw schema names. Forbidden: "Observed affect?", "Past psychiatric history?", "Medical history?", "Symptom onset?", "Precipitating factors?", "Insight and judgment?"
+  * Avoid dry, academic, vocabulary-heavy lists. Forbidden: "What was your assessment of thought process, perceptions, cognition, and insight?"
+  * Write questions in a warm, natural clinical voice — as if a senior colleague is asking a junior therapist after a session.
+  * Combine multiple missing elements into a single flowing question wherever natural.
+  * GOOD EXAMPLES (merged, natural):
+    - Onset+precipitating: "When did the client first start feeling this way, and was there something specific happening in their life around that time?"
+    - Course+impact+why now: "How have things been going since the symptoms began — have they been getting worse, and what finally brought the client in for help?"
+    - Psychiatric: "Has the client seen a therapist or psychiatrist before, or been on any medication for mental health?"
+    - Medical+family: "Does the client have any physical health concerns or medications, and is there any history of mental health difficulties in their family?"
+    - Social+substance: "Can you tell me a bit about the client's background — their upbringing, relationships, and whether they use alcohol or any substances?"
+  * BAD EXAMPLES (forbidden):
+    - "Substance use history?" | "Social and developmental history?" | "Precipitating factors?" | "Course of illness?"
+  * Keep questions warm, flowing, and under 25 words each.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 SESSION-TYPE-SPECIFIC RULES (CRITICAL — follow exactly):

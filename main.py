@@ -1785,26 +1785,47 @@ PAST HISTORY FIELDS (past_history object — extractive only):
       If NOT mentioned: "Not documented"
 
 HISTORY OF PRESENT ILLNESS (hpi_section object — Carlat chronological narrative):
-  Populate ALL six fields. Be extractive — only document what is stated in the dictation.
-  - baseline_functioning: One sentence on how the client was functioning BEFORE current symptoms began.
-      e.g. "Prior to current difficulties, client was functioning adequately with regular academic attendance and social engagement."
-      If not mentioned: "Not reported in this session."
-  - symptom_onset: When did the symptoms first appear? Was onset gradual or acute?
-      Include approximate timeframe. e.g. "Symptoms first emerged approximately three months ago with a gradual onset."
-      If not mentioned: "Not reported in this session."
-  - precipitating_event: The specific life event or stressor that triggered or coincided with onset.
-      LIFE-EVENT RECOGNITION: Use the exact same detection rule as for clinical_formulation.
-      e.g. "Symptom onset coincided with commencement of final-year academic examinations and heightened parental expectations."
-      If not mentioned: "No specific precipitating event identified in this session."
-  - symptom_course: How have the symptoms changed since onset? Continuous, episodic, worsening, fluctuating?
-      e.g. "Since onset, symptoms have followed a progressive course with increasing severity during examination periods."
-      If not mentioned: "Not reported in this session."
-  - functional_impact: How are symptoms affecting daily life? (Academic/work, sleep, appetite, social, relationships)
-      e.g. "Client reports significant impact on academic performance, reduced sleep quality, and social withdrawal from peers."
-      If not mentioned: "Not reported in this session."
-  - why_now: Why is the client seeking help at THIS specific point in time?
-      e.g. "Client sought help at this time following academic failure in mid-semester examinations and increasing distress."
-      If not mentioned: "Not reported in this session."
+  SOURCE RULE: Extract from ALL available inputs — the primary dictation, scribble notes, AND follow-up question answers.
+  Follow-up answers about when symptoms began, how they progressed, what triggered them, and why the client is seeking help NOW must be mapped into the correct hpi_section fields below.
+  Only leave a field as its default if the information is genuinely absent from ALL sources.
+
+  - symptom_onset:
+      What to look for: When symptoms first appeared, approximate timeframe ("3 months ago", "start of semester"), gradual vs sudden onset.
+      Common source: Follow-up answer to "When did the client first start feeling this way?"
+      Write as: "Symptoms first emerged [timeframe] with [gradual/acute] onset."
+      Default if genuinely absent: "Not reported in this session."
+
+  - precipitating_event:
+      What to look for: Any specific life event, stressor, or change that coincided with onset or worsening.
+      LIFE-EVENT RECOGNITION: exam failure, poor grade, family pressure, relationship breakdown, loss, job change, moving = all count.
+      Common source: Follow-up answer to "Was there something specific happening in their life?"
+      Write as: "Symptom onset coincided with [specific event] occurring [timeframe]."
+      Default if genuinely absent: "No specific precipitating event identified in this session."
+
+  - symptom_course:
+      What to look for: How symptoms have changed since onset — continuous, episodic, worsening, improving, fluctuating.
+      Common source: Follow-up answer to "How have things been going since symptoms began / how have they progressed?"
+      Write as: "Since onset, symptoms have followed a [progressive/episodic/fluctuating] course..."
+      Default if genuinely absent: "Not reported in this session."
+
+  - functional_impact:
+      What to look for: How symptoms are affecting academic/work performance, sleep, appetite, social life, relationships.
+      Common source: Follow-up answer to "How are these difficulties affecting the client's daily life?"
+      Write as: "Client reports [specific impacts across domains]."
+      Default if genuinely absent: "Not reported in this session."
+
+  - why_now:
+      What to look for: What specifically led the client to seek help at this moment, rather than earlier.
+      Common source: Follow-up answer to "What led the client to seek help at this point?"
+      Write as: "Client sought help at this time following [specific trigger or decision point]."
+      Default if genuinely absent: "Not reported in this session."
+
+  - baseline_functioning:
+      What to look for: How the client was functioning BEFORE the current difficulties began.
+      Common source: Follow-up answer about earlier life, schooling, or activity level before symptoms.
+      Write as: "Prior to current difficulties, client was functioning [description]."
+      Default if genuinely absent: "Not reported in this session."
+
 
 4Ps CASE FORMULATION (four_ps_formulation object — Carlat 4Ps model):
   Document ONLY what is explicitly stated. Do NOT invent or infer.
@@ -2061,20 +2082,23 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         hpi = note.hpi_section
         NOT_REPORTED = ("not reported", "not reported in this session.", "not reported in this session")
         if hpi:
-            hist_lines.append("HISTORY OF PRESENT ILLNESS (HPI):")
+            hpi_items = []
             if hpi.baseline_functioning.strip().lower() not in NOT_REPORTED:
-                hist_lines.append(f"  * Baseline Functioning: {_clean(hpi.baseline_functioning)}")
+                hpi_items.append(f"  * Baseline Functioning: {_clean(hpi.baseline_functioning)}")
             if hpi.symptom_onset.strip().lower() not in NOT_REPORTED:
-                hist_lines.append(f"  * Symptom Onset: {_clean(hpi.symptom_onset)}")
+                hpi_items.append(f"  * Symptom Onset: {_clean(hpi.symptom_onset)}")
             if hpi.precipitating_event.strip().lower() not in ("no specific precipitating event identified in this session.", "no specific precipitating event identified in this session", "not reported", "not reported in this session."):
-                hist_lines.append(f"  * Precipitating Event: {_clean(hpi.precipitating_event)}")
+                hpi_items.append(f"  * Precipitating Event: {_clean(hpi.precipitating_event)}")
             if hpi.symptom_course.strip().lower() not in NOT_REPORTED:
-                hist_lines.append(f"  * Course of Symptoms: {_clean(hpi.symptom_course)}")
+                hpi_items.append(f"  * Course of Symptoms: {_clean(hpi.symptom_course)}")
             if hpi.functional_impact.strip().lower() not in NOT_REPORTED:
-                hist_lines.append(f"  * Functional Impact: {_clean(hpi.functional_impact)}")
+                hpi_items.append(f"  * Functional Impact: {_clean(hpi.functional_impact)}")
             if hpi.why_now.strip().lower() not in NOT_REPORTED:
-                hist_lines.append(f"  * Reason for Seeking Help: {_clean(hpi.why_now)}")
-            hist_lines.append("")
+                hpi_items.append(f"  * Reason for Seeking Help: {_clean(hpi.why_now)}")
+            if hpi_items:  # Only print the section header when at least one field has real data
+                hist_lines.append("HISTORY OF PRESENT ILLNESS (HPI):")
+                hist_lines.extend(hpi_items)
+                hist_lines.append("")
 
         if hist:
             hist_lines.append("PAST HISTORY:")
@@ -3482,25 +3506,39 @@ def _build_xml_system_instruction(session_category: str) -> str:
 </past_history_rules>
 
 <hpi_section_rules>
-  Carlat HPI — chronological narrative. Populate ALL six fields. Be extractive only.
-  <field name="baseline_functioning">One sentence on client functioning BEFORE current episode.
-    Default: "Not reported in this session."
-  </field>
+  Carlat HPI — chronological narrative. Extract from ALL input sources: primary dictation, scribble notes, AND follow-up answers.
+  Follow-up answers about onset, progression, triggers, impact, and why-now MUST be mapped into the corresponding hpi_section fields.
+  Never leave a field at its default if the information exists anywhere in the input.
+
   <field name="symptom_onset">When did symptoms first appear? Gradual or acute? Include timeframe.
-    Default: "Not reported in this session."
+    Look in: follow-up answers about "when did the client first start feeling this way" or onset timing.
+    Write: "Symptoms first emerged [timeframe] with [gradual/acute] onset."
+    Default only if completely absent from all sources: "Not reported in this session."
   </field>
   <field name="precipitating_event">Specific life event or stressor that triggered or coincided with onset.
-    Apply LIFE-EVENT RECOGNITION: any life event with a timeframe counts.
-    Default: "No specific precipitating event identified in this session."
+    Apply LIFE-EVENT RECOGNITION: any significant life event (exam failure, family pressure, loss, relationship breakdown) counts.
+    Look in: follow-up answers about "was there something specific happening" or "what triggered it".
+    Write: "Symptom onset coincided with [specific event] occurring [timeframe]."
+    Default only if completely absent: "No specific precipitating event identified in this session."
   </field>
   <field name="symptom_course">How have symptoms changed since onset? Continuous/episodic/worsening/fluctuating?
-    Default: "Not reported in this session."
+    Look in: follow-up answers about "how have things been going since" or "how have symptoms progressed".
+    Write: "Since onset, symptoms have followed a [course description]..."
+    Default only if completely absent: "Not reported in this session."
   </field>
   <field name="functional_impact">How are symptoms affecting daily life? Cover: academic/work, sleep, appetite, social, relationships.
-    Default: "Not reported in this session."
+    Look in: follow-up answers about "how are these difficulties affecting the client's daily life".
+    Write: "Client reports [specific functional impacts across relevant domains]."
+    Default only if completely absent: "Not reported in this session."
   </field>
   <field name="why_now">Why is the client seeking help at THIS specific point in time?
-    Default: "Not reported in this session."
+    Look in: follow-up answers about "what led the client to seek help at this point".
+    Write: "Client sought help at this time following [specific trigger or decision]."
+    Default only if completely absent: "Not reported in this session."
+  </field>
+  <field name="baseline_functioning">One sentence on client functioning BEFORE current episode.
+    Look in: any mention of how client was before symptoms, earlier functioning, previous life.
+    Default only if completely absent: "Not reported in this session."
   </field>
 </hpi_section_rules>
 

@@ -42,7 +42,7 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Res
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel, field_validator, model_validator
-from typing import Optional, List
+from typing import Optional, List, Dict
 import httpx
 import asyncio
 import os
@@ -1276,6 +1276,7 @@ class ClinicalNoteSchema(BaseModel):
     plan: PlanSchema
     scribble_context: str = ""            # Passed through from Gemini Call 1
     formatted_note: str = ""              # Populated by compile_emr_note() - NOT written by LLM
+    formatted_note_blocks: Dict[str, str] = {}  # Populated by compile_emr_note() - EMR blocks dict
 
     @model_validator(mode="after")
     def adjust_for_intake_session(self) -> 'ClinicalNoteSchema':
@@ -1799,8 +1800,9 @@ SHARED_CLINICAL_RULES = _build_shared_clinical_rules()
 # ─────────────────────────────────────────────────────────────────────────────
 def compile_emr_note(note: ClinicalNoteSchema) -> str:
     """
-    Build the Copy-to-EMR text block deterministically from the
-    ClinicalNoteSchema JSON fields. Supports detailed Intake Layout vs. simple Progress Layout.
+    Build the EMR text blocks and structured string deterministically.
+    Stores individual blocks in note.formatted_note_blocks and returns
+    the stitched formatted_note string.
     """
     p  = note.client_presentation
     a  = note.clinical_assessment
@@ -1822,7 +1824,6 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
         return cleaned_text in ASSESSMENT_PLACEHOLDERS or "not applicable" in cleaned_text
 
     def _clean(*parts: str) -> str:
-        """Join parts, collapse multiple periods, and deduplicate sentences case-insensitively."""
         joined = " ".join(
             part.strip()
             for part in parts
@@ -1838,7 +1839,6 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
             s_clean = s.strip()
             if not s_clean:
                 continue
-            # Normalize for comparison
             norm = re.sub(r'[^a-zA-Z0-9]', '', s_clean.lower())
             if norm not in seen:
                 seen.add(norm)
@@ -1849,16 +1849,11 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
 
     is_intake = "intake" in (note.session_metadata.session_category or "").lower()
 
-    if is_intake:
-        # ──────────────── INTAKE LAYOUT (SEPARATED NOTES) ────────────────
-        import re
-        lines = []
+    blocks = {}
 
-        # ── Document 1: Client History Note ──
+    if is_intake:
+        # 1. HISTORY BLOCK
         hist_lines = []
-        hist_lines.append("=========================================")
-        hist_lines.append("DOCUMENT 1: CLIENT HISTORY NOTE")
-        hist_lines.append("=========================================\n")
         hist_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
         hist_lines.append(f"SESSION TYPE: {note.session_metadata.session_type.upper()}")
         hist_lines.append(f"DOCUMENTATION STANDARD: {note.session_metadata.documentation_standard.upper()}\n")
@@ -1875,44 +1870,28 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
                 hist_lines.append("HISTORY OF PRESENT ILLNESS (HPI):\n")
                 hist_lines.append(f"  {_clean(hpi_narrative)}\n")
 
-
         if hist:
             hist_lines.append("PAST HISTORY:\n")
             _ND = "not documented"
             if hist.psychiatric_history.strip().lower() != _ND:
-                hist_lines.append(f"  PSYCHIATRIC HISTORY")
-                hist_lines.append(f"  {_clean(hist.psychiatric_history)}\n")
+                hist_lines.append(f"  * Psychiatric History: {_clean(hist.psychiatric_history)}")
             if hist.medical_history.strip().lower() != _ND:
-                hist_lines.append(f"  MEDICAL HISTORY")
-                hist_lines.append(f"  {_clean(hist.medical_history)}\n")
+                hist_lines.append(f"  * Medical History: {_clean(hist.medical_history)}")
             if hist.family_history.strip().lower() != _ND:
-                hist_lines.append(f"  FAMILY HISTORY")
-                hist_lines.append(f"  {_clean(hist.family_history)}\n")
+                hist_lines.append(f"  * Family History: {_clean(hist.family_history)}")
             if hist.social_developmental_history.strip().lower() != _ND:
-                hist_lines.append(f"  SOCIAL & DEVELOPMENTAL HISTORY")
-                hist_lines.append(f"  {_clean(hist.social_developmental_history)}\n")
+                hist_lines.append(f"  * Social & Developmental History: {_clean(hist.social_developmental_history)}")
             if hist.substance_use_history.strip().lower() != _ND:
-                hist_lines.append(f"  SUBSTANCE USE HISTORY")
-                hist_lines.append(f"  {_clean(hist.substance_use_history)}\n")
-
+                hist_lines.append(f"  * Substance Use History: {_clean(hist.substance_use_history)}")
         else:
             hist_lines.append("PAST HISTORY:\n  * Not documented in this session.")
-        
-        lines.append("\n".join(hist_lines))
+        blocks["history"] = "\n".join(hist_lines).strip()
 
-        # ── Document 2: Clinical & MSE Note ──
+        # 2. MSE BLOCK
         mse_lines = []
-        mse_lines.append("=========================================")
-        mse_lines.append("DOCUMENT 2: CLINICAL & MSE NOTE")
-        mse_lines.append("=========================================\n")
-        
-        # DATA Heading
-        mse_lines.append("DATA:")
         if p.chief_concern.strip():
-            mse_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
-
-        # 9-Field Mental Status Exam
-        mse_lines.append("- MENTAL STATUS EXAMINATION (MSE):")
+            mse_lines.append(f"CHIEF CONCERN: {_clean(p.chief_concern)}\n")
+        mse_lines.append("MENTAL STATUS EXAMINATION (MSE):")
         mse_lines.append(f"  * Appearance: {_clean(p.appearance)}")
         mse_lines.append(f"  * Behaviour & Speech: {_clean(p.behaviour_and_speech)}")
         mse_lines.append(f"  * Mood (Subjective): {_clean(p.mood)}")
@@ -1925,8 +1904,54 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
 
         themes = "; ".join(p.significant_themes) if p.significant_themes else ""
         if themes.strip():
-            mse_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
+            mse_lines.append(f"\nSIGNIFICANT THEMES: {themes.strip()}")
+        blocks["mse"] = "\n".join(mse_lines).strip()
 
+        # 3. RISK ASSESSMENT BLOCK
+        risk_lines = ["RISK ASSESSMENT & RISK FORMULATION:"]
+        risk_lines.append(f"  * Risk Level: {_clean(r.risk_level)}")
+        risk_lines.append(f"  * Suicidal Ideation Status: {_clean(r.suicidal_ideation_status)}")
+        risk_lines.append(f"  * Self-Harm Status: {_clean(r.self_harm_status)}")
+        risk_lines.append(f"  * Harm to Others Status: {_clean(r.harm_to_others_status)}")
+        risk_lines.append(f"  * Lethality Assessment: {_clean(r.lethality_assessment)}")
+        risk_lines.append(f"  * Clinical Risk Reasoning: {_clean(r.clinical_reasoning)}")
+        
+        protective = "; ".join(r.protective_factors) if r.protective_factors else ""
+        if protective.strip():
+            risk_lines.append(f"  * Protective Factors: {_clean(protective)}")
+        if r.safety_plan_details.strip():
+            risk_lines.append(f"  * Safety Plan Details: {_clean(r.safety_plan_details)}")
+
+        actions = []
+        if r.safety_plan_discussed:
+            actions.append("Safety plan discussed")
+        if r.crisis_resources_provided:
+            actions.append("Crisis resources provided")
+        if r.crisis_helpline_shared:
+            actions.append("Crisis helpline shared")
+        if actions:
+            risk_lines.append(f"  * Crisis Protocols: {'; '.join(actions)}.")
+        blocks["risk"] = "\n".join(risk_lines).strip()
+
+        # 4. CLINICAL FORMULATION (4Ps)
+        fps = note.four_ps_formulation
+        NOT_REPORTED_4P = ("not reported", "not reported in this session.", "no historical predisposing factors reported in this session.", "no specific precipitating stressors identified.", "no perpetuating factors identified in this session.", "no protective factors explicitly reported in this session.")
+        fps_lines = ["CLINICAL FORMULATION (4Ps MODEL):"]
+        if fps:
+            if fps.predisposing_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"  * Predisposing Factors: {_clean(fps.predisposing_factors)}")
+            if fps.precipitating_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"  * Precipitating Factors: {_clean(fps.precipitating_factors)}")
+            if fps.perpetuating_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"  * Perpetuating Factors: {_clean(fps.perpetuating_factors)}")
+            if fps.protective_factors.strip().lower() not in NOT_REPORTED_4P:
+                fps_lines.append(f"  * Protective Factors: {_clean(fps.protective_factors)}")
+        if len(fps_lines) == 1:
+            fps_lines.append("  * No historical predisposing or maintaining factors documented.")
+        blocks["formulation"] = "\n".join(fps_lines).strip()
+
+        # 5. PLAN & INTERVENTIONS BLOCK
+        plan_lines = []
         interventions_lines = []
         if il.primary_modality and il.primary_modality.strip():
             interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
@@ -1939,111 +1964,52 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
             interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
 
         if interventions_lines:
-            mse_lines.append("- INTERVENTIONS & SESSION FLOW:")
-            mse_lines.extend(interventions_lines)
+            plan_lines.append("INTERVENTIONS & SESSION FLOW:")
+            plan_lines.extend(interventions_lines)
+            plan_lines.append("")
 
-        lines.append("\n".join(mse_lines))
-
-        # RISK ASSESSMENT & FORMULATION Heading
-        risk_lines = ["RISK ASSESSMENT & RISK FORMULATION:"]
-        risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
-        risk_lines.append(f"- SUICIDAL IDEATION STATUS: {_clean(r.suicidal_ideation_status)}")
-        risk_lines.append(f"- SELF-HARM STATUS: {_clean(r.self_harm_status)}")
-        risk_lines.append(f"- HARM TO OTHERS STATUS: {_clean(r.harm_to_others_status)}")
-        risk_lines.append(f"- LETHALITY ASSESSMENT: {_clean(r.lethality_assessment)}")
-        risk_lines.append(f"- CLINICAL RISK REASONING: {_clean(r.clinical_reasoning)}")
-        
-        protective = "; ".join(r.protective_factors) if r.protective_factors else ""
-        if protective.strip():
-            risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
-        if r.safety_plan_details.strip():
-            risk_lines.append(f"- SAFETY PLAN DETAILS: {_clean(r.safety_plan_details)}")
-
-        actions = []
-        if r.safety_plan_discussed:
-            actions.append("Safety plan discussed")
-        if r.crisis_resources_provided:
-            actions.append("Crisis resources provided")
-        if r.crisis_helpline_shared:
-            actions.append("Crisis helpline shared")
-        if actions:
-            risk_lines.append(f"- CRISIS PROTOCOLS: {'; '.join(actions)}.")
-
-        lines.append("\n".join(risk_lines))
-
-        # CLINICAL FORMULATION (4Ps) — Carlat model
-        fps = note.four_ps_formulation
-        NOT_REPORTED_4P = ("not reported", "not reported in this session.", "no historical predisposing factors reported in this session.", "no specific precipitating stressors identified.", "no perpetuating factors identified in this session.", "no protective factors explicitly reported in this session.")
-        if fps:
-            fps_lines = ["CLINICAL FORMULATION (4Ps MODEL):"]
-            if fps.predisposing_factors.strip().lower() not in NOT_REPORTED_4P:
-                fps_lines.append(f"- PREDISPOSING FACTORS: {_clean(fps.predisposing_factors)}")
-            if fps.precipitating_factors.strip().lower() not in NOT_REPORTED_4P:
-                fps_lines.append(f"- PRECIPITATING FACTORS: {_clean(fps.precipitating_factors)}")
-            if fps.perpetuating_factors.strip().lower() not in NOT_REPORTED_4P:
-                fps_lines.append(f"- PERPETUATING FACTORS: {_clean(fps.perpetuating_factors)}")
-            if fps.protective_factors.strip().lower() not in NOT_REPORTED_4P:
-                fps_lines.append(f"- PROTECTIVE FACTORS: {_clean(fps.protective_factors)}")
-            if len(fps_lines) > 1:
-                lines.append("\n".join(fps_lines))
-
-        # ASSESSMENT Heading
-        assessment_lines = ["ASSESSMENT:"]
-        if a.working_diagnosis.strip():
-            assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
-        lines.append("\n".join(assessment_lines))
-
-        # PLAN Heading
-        plan_lines = ["PLAN:"]
+        plan_lines.append("PLAN:")
         if pl.between_session_tasks.strip():
-            plan_lines.append(f"- BETWEEN-SESSION TASKS: {_clean(pl.between_session_tasks)}")
+            plan_lines.append(f"  * Between-Session Tasks: {_clean(pl.between_session_tasks)}")
         skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
         if skills.strip():
-            plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
+            plan_lines.append(f"  * Skills to Practise: {_clean(skills)}")
         cleaned_next_focus = _clean(pl.next_session_focus)
         if not cleaned_next_focus or cleaned_next_focus == "None documented":
             cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
-        plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
+        plan_lines.append(f"  * Next Session Focus: {cleaned_next_focus}")
         if pl.referrals.strip():
-            plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
-
+            plan_lines.append(f"  * Referrals: {_clean(pl.referrals)}")
         next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
         if next_app_str and "not scheduled" not in next_app_str:
-            plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
-        lines.append("\n".join(plan_lines))
+            plan_lines.append(f"  * Next Appointment: {_clean(pl.next_appointment)}")
 
-        # ICD Heading
-        icd_lines = []
+        plan_lines.append("\nICD-11 CODE & DIAGNOSTIC CLASSIFICATION:")
         confidence = a.icd11_confidence or "Low"
         confidence_badge = {
             "High": "✓ Confirmed",
             "Medium": "Review Recommended",
             "Low": "Requires Clinician Verification"
         }.get(confidence, "Requires Clinician Verification")
-
-        icd_lines.append(f"ICD-11 CODE: {a.icd11_code}  [{confidence_badge}]")
+        plan_lines.append(f"  * Working Diagnosis: {_clean(a.working_diagnosis)}")
+        plan_lines.append(f"  * Primary Code: {a.icd11_code}  [{confidence_badge}]")
         if a.icd11_confidence_reason.strip():
-            icd_lines.append(f"ICD-11 CONFIDENCE REASON: {_clean(a.icd11_confidence_reason)}")
+            plan_lines.append(f"  * Confidence Reason: {_clean(a.icd11_confidence_reason)}")
         if a.icd11_differential:
-            diff_codes = "".join(f"\n  * {code}" for code in a.icd11_differential[:3])
-            icd_lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT:{diff_codes}")
-        icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
+            diff_codes = ", ".join(a.icd11_differential[:3])
+            plan_lines.append(f"  * Differentials to Rule Out: {diff_codes}")
 
-        lines.append("\n".join(icd_lines))
-
-        merged_str = "\n\n".join(lines)
-        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", r"\1", merged_str)
-        return merged_str
+        blocks["plan"] = "\n".join(plan_lines).strip()
 
     else:
-        # ──────────────── PROGRESS LAYOUT ────────────────
-        import re
-        lines = []
+        # PROGRESS LAYOUT
+        # 1. HISTORY BLOCK
+        blocks["history"] = ""  # Omitted for Progress session
 
-        # DATA
-        data_lines = ["DATA:"]
+        # 2. MSE BLOCK
+        data_lines = []
         if p.chief_concern and p.chief_concern.strip():
-            data_lines.append(f"- CHIEF CONCERN: {_clean(p.chief_concern)}")
+            data_lines.append(f"CHIEF CONCERN: {_clean(p.chief_concern)}\n")
         
         mse_lines = []
         if p.mood and p.mood.strip() and p.mood.strip() not in ("Client's mood not explicitly reported in this session.", "Client's mood not reported in this session."):
@@ -2060,13 +2026,47 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
             mse_lines.append(f"  * Insight & Judgement: {_clean(insight_val)}")
 
         if mse_lines:
-            data_lines.append("- MENTAL STATUS OBSERVATIONS:")
-            data_lines.append("\n".join(mse_lines))
+            data_lines.append("MENTAL STATUS OBSERVATIONS:")
+            data_lines.extend(mse_lines)
 
         themes = "; ".join(p.significant_themes) if p.significant_themes else ""
         if themes.strip():
-            data_lines.append(f"- SIGNIFICANT THEMES: {themes.strip()}")
+            data_lines.append(f"\nSIGNIFICANT THEMES: {themes.strip()}")
+        blocks["mse"] = "\n".join(data_lines).strip()
 
+        # 3. RISK ASSESSMENT BLOCK
+        risk_lines = ["RISK ASSESSMENT:"]
+        risk_lines.append(f"  * Risk Level: {_clean(r.risk_level)}")
+        if r.suicidal_ideation_status and r.suicidal_ideation_status not in ("None documented", "Not reported in session summary", "Absent"):
+            risk_lines.append(f"  * Suicidal Ideation Status: {_clean(r.suicidal_ideation_status)}")
+        if r.self_harm_status and r.self_harm_status not in ("None documented", "Not reported in session summary", "Absent"):
+            risk_lines.append(f"  * Self-Harm Status: {_clean(r.self_harm_status)}")
+        if r.harm_to_others_status and r.harm_to_others_status not in ("None documented", "Not reported in session summary", "Absent"):
+            risk_lines.append(f"  * Harm to Others Status: {_clean(r.harm_to_others_status)}")
+        protective = "; ".join(r.protective_factors) if r.protective_factors else ""
+        if protective and protective not in ("None documented", "None"):
+            risk_lines.append(f"  * Protective Factors: {_clean(protective)}")
+        actions = []
+        if r.safety_plan_discussed:
+            actions.append("Safety plan discussed")
+        if r.crisis_resources_provided:
+            actions.append("Crisis resources provided")
+        if r.crisis_helpline_shared:
+            actions.append("Crisis helpline shared")
+        if actions:
+            risk_lines.append(f"  * Crisis Protocols: {'; '.join(actions)}.")
+        blocks["risk"] = "\n".join(risk_lines).strip()
+
+        # 4. CLINICAL FORMULATION BLOCK
+        form_lines = ["CLINICAL FORMULATION UPDATES:"]
+        if a.clinical_formulation and a.clinical_formulation.strip():
+            form_lines.append(f"  * Updates: {_clean(a.clinical_formulation)}")
+        else:
+            form_lines.append("  * No changes to clinical formulation reported in this session.")
+        blocks["formulation"] = "\n".join(form_lines).strip()
+
+        # 5. PLAN & INTERVENTIONS BLOCK
+        plan_lines = []
         interventions_lines = []
         if il.primary_modality and il.primary_modality.strip():
             interventions_lines.append(f"  * Modality: {_clean(il.primary_modality)}")
@@ -2079,88 +2079,72 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
             interventions_lines.append(f"  * Engagement: {_clean(il.client_engagement_level)}")
 
         if interventions_lines:
-            data_lines.append("- INTERVENTIONS & SESSION FLOW:")
-            data_lines.extend(interventions_lines)
+            plan_lines.append("INTERVENTIONS & SESSION FLOW:")
+            plan_lines.extend(interventions_lines)
+            plan_lines.append("")
 
-        lines.append("\n".join(data_lines))
-
-        # ASSESSMENT
-        assessment_lines = ["ASSESSMENT:"]
-        if a.clinical_formulation and a.clinical_formulation.strip():
-            assessment_lines.append(f"- CLINICAL FORMULATION UPDATES: {_clean(a.clinical_formulation)}")
+        plan_lines.append("ASSESSMENT:")
         if not _is_assessment_placeholder(a.progress_toward_goals):
-            assessment_lines.append(f"- PROGRESS TOWARD GOALS: {_clean(a.progress_toward_goals)}")
+            plan_lines.append(f"  * Progress Toward Goals: {_clean(a.progress_toward_goals)}")
         if not _is_assessment_placeholder(a.response_to_intervention):
-            assessment_lines.append(f"- RESPONSE TO INTERVENTION: {_clean(a.response_to_intervention)}")
+            plan_lines.append(f"  * Response to Intervention: {_clean(a.response_to_intervention)}")
         if a.working_diagnosis and a.working_diagnosis.strip():
-            assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
-        lines.append("\n".join(assessment_lines))
+            plan_lines.append(f"  * Working Diagnosis: {_clean(a.working_diagnosis)}")
+        plan_lines.append("")
 
-        # PLAN
-        plan_lines = ["PLAN:"]
+        plan_lines.append("PLAN:")
         if pl.between_session_tasks and pl.between_session_tasks.strip():
-            plan_lines.append(f"- BETWEEN-SESSION TASKS: {_clean(pl.between_session_tasks)}")
+            plan_lines.append(f"  * Between-Session Tasks: {_clean(pl.between_session_tasks)}")
         skills = ", ".join(pl.skills_to_practise) if pl.skills_to_practise else ""
         if skills.strip():
-            plan_lines.append(f"- SKILLS TO PRACTISE: {_clean(skills)}")
+            plan_lines.append(f"  * Skills to Practise: {_clean(skills)}")
         cleaned_next_focus = _clean(pl.next_session_focus)
         if not cleaned_next_focus or cleaned_next_focus == "None documented":
             cleaned_next_focus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks."
-        plan_lines.append(f"- NEXT SESSION FOCUS: {cleaned_next_focus}")
+        plan_lines.append(f"  * Next Session Focus: {cleaned_next_focus}")
         if pl.referrals and pl.referrals.strip() and pl.referrals.strip() not in ("None", "None documented", "No referrals indicated at this time."):
-            plan_lines.append(f"- REFERRALS: {_clean(pl.referrals)}")
+            plan_lines.append(f"  * Referrals: {_clean(pl.referrals)}")
 
         next_app_str = pl.next_appointment.lower().strip().rstrip(".") if pl.next_appointment else ""
         if next_app_str and "not scheduled" not in next_app_str:
-            plan_lines.append(f"- NEXT APPOINTMENT: {_clean(pl.next_appointment)}")
-        lines.append("\n".join(plan_lines))
+            plan_lines.append(f"  * Next Appointment: {_clean(pl.next_appointment)}")
 
-        # RISK
-        risk_lines = ["RISK ASSESSMENT:"]
-        risk_lines.append(f"- RISK LEVEL: {_clean(r.risk_level)}")
-        if r.suicidal_ideation_status and r.suicidal_ideation_status not in ("None documented", "Not reported in session summary", "Absent"):
-            risk_lines.append(f"- SUICIDAL IDEATION STATUS: {_clean(r.suicidal_ideation_status)}")
-        if r.self_harm_status and r.self_harm_status not in ("None documented", "Not reported in session summary", "Absent"):
-            risk_lines.append(f"- SELF-HARM STATUS: {_clean(r.self_harm_status)}")
-        if r.harm_to_others_status and r.harm_to_others_status not in ("None documented", "Not reported in session summary", "Absent"):
-            risk_lines.append(f"- HARM TO OTHERS STATUS: {_clean(r.harm_to_others_status)}")
-        protective = "; ".join(r.protective_factors) if r.protective_factors else ""
-        if protective and protective not in ("None documented", "None"):
-            risk_lines.append(f"- PROTECTIVE FACTORS: {_clean(protective)}")
-        actions = []
-        if r.safety_plan_discussed:
-            actions.append("Safety plan discussed")
-        if r.crisis_resources_provided:
-            actions.append("Crisis resources provided")
-        if r.crisis_helpline_shared:
-            actions.append("Crisis helpline shared")
-        if actions:
-            risk_lines.append(f"- CRISIS PROTOCOLS: {'; '.join(actions)}.")
-        lines.append("\n".join(risk_lines))
-
-        # ICD
-        icd_lines = []
+        plan_lines.append("\nICD-11 CODE & DIAGNOSTIC CLASSIFICATION:")
         confidence = a.icd11_confidence or "Low"
         confidence_badge = {
             "High": "✓ Confirmed",
             "Medium": "Review Recommended",
             "Low": "Requires Clinician Verification"
         }.get(confidence, "Requires Clinician Verification")
-
-        icd_lines.append(f"ICD-11 CODE: {a.icd11_code}  [{confidence_badge}]")
+        plan_lines.append(f"  * Primary Code: {a.icd11_code}  [{confidence_badge}]")
         if a.icd11_confidence_reason and a.icd11_confidence_reason not in ("None documented", ""):
-            icd_lines.append(f"ICD-11 CONFIDENCE REASON: {_clean(a.icd11_confidence_reason)}")
+            plan_lines.append(f"  * Confidence Reason: {_clean(a.icd11_confidence_reason)}")
         if a.icd11_differential:
-            diff_codes = "".join(f"\n  * {code}" for code in a.icd11_differential[:3])
-            icd_lines.append(f"ICD-11 DIFFERENTIALS TO RULE OUT:{diff_codes}")
-        icd_lines.append(f"SESSION CATEGORY: {note.session_metadata.session_category.upper()}")
+            diff_codes = ", ".join(a.icd11_differential[:3])
+            plan_lines.append(f"  * Differentials to Rule Out: {diff_codes}")
 
-        icd_section = "\n".join(icd_lines)
-        lines.append(icd_section)
+        blocks["plan"] = "\n".join(plan_lines).strip()
 
-        merged_str = "\n\n".join(lines)
-        merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", r"\1", merged_str)
-        return merged_str
+    # Store blocks inside the note schema for easy structured extraction
+    note.formatted_note_blocks = blocks
+
+    # Stitched full note representation
+    stitched_parts = []
+    if is_intake:
+        stitched_parts.append("=========================================\nDOCUMENT 1: CLIENT HISTORY NOTE\n=========================================\n" + blocks["history"])
+        stitched_parts.append("=========================================\nDOCUMENT 2: CLINICAL & MSE NOTE\n=========================================\n" + blocks["mse"])
+        stitched_parts.append(blocks["risk"])
+        stitched_parts.append(blocks["formulation"])
+        stitched_parts.append(blocks["plan"])
+    else:
+        stitched_parts.append("=========================================\nCLINICAL & MSE PROGRESS NOTE\n=========================================\n" + blocks["mse"])
+        stitched_parts.append(blocks["risk"])
+        stitched_parts.append(blocks["formulation"])
+        stitched_parts.append(blocks["plan"])
+
+    merged_str = "\n\n".join(stitched_parts)
+    merged_str = re.sub(r"\[Provisional:\s*([\s\S]*?)\]", r"\1", merged_str)
+    return merged_str
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3477,11 +3461,13 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <field name="progress_toward_goals">
     Document specific, observable changes in symptoms or functioning since last session.
     Do NOT include homework review or technique descriptions here.
+    - PRIOR CONTEXT RULE: If `<prior_session_context>` is supplied, use the `<prior_mse>` details to actively compare the client's current presentation and symptoms with the prior session's baseline.
     If not documented: "Progress since last session not reported."
   </field>
   <field name="session_structure">
     Begin with homework review: what was assigned last session, whether it was completed,
     and what the client reported about it.
+    - PRIOR HOMEWORK LOOPBACK: If `<prior_session_context>` contains a `<prior_plan>` with between-session tasks, you MUST explicitly address those specific tasks here (e.g., 'Review of homework assigned in the prior session: [name of tasks] were [completed/partially completed/uncompleted] by the client, who reported...').
     Then describe the session's clinical activities and flow.
     Apply R5 for modality-specific template blocks.
     Do NOT describe client engagement here.
@@ -3705,6 +3691,15 @@ def _build_validation_system_instruction(session_category: str) -> str:
   <field name="behaviour_and_speech">Apply R2.</field>
   <field name="thought_content">Apply R2.</field>
 </client_presentation_rules>
+
+<homework_and_progress_rules>
+  <field name="progress_toward_goals">
+    - PRIOR CONTEXT COMPARISON: If `<prior_session_context>` is supplied, actively compare today's presentation with the `<prior_mse>` to document trajectories.
+  </field>
+  <field name="response_to_intervention">
+    - PRIOR PLAN ADHERENCE: Evaluate response to interventions based on whether co-created plan tasks from `<prior_plan>` were completed, partially completed, or not completed.
+  </field>
+</homework_and_progress_rules>
 
 <formulation_rules>
   <field name="clinical_formulation">
@@ -3950,8 +3945,23 @@ def _build_pro_inferential_system_instruction(session_category: str) -> str:
     )
 
 
-def _build_gemini_contents(transcript: str, followup_section: str, scribble_context: str) -> str:
+def _build_gemini_contents(
+    transcript: str,
+    followup_section: str,
+    scribble_context: str,
+    prior_plan: str = "",
+    prior_mse: str = "",
+) -> str:
     """Build the user-turn content string for Gemini (consistent across Pass 3A and 3B)."""
+    prior_context_xml = ""
+    if prior_plan.strip() or prior_mse.strip():
+        prior_context_xml = "  <prior_session_context>\n"
+        if prior_plan.strip():
+            prior_context_xml += f"    <prior_plan>\n{prior_plan.strip()}\n    </prior_plan>\n"
+        if prior_mse.strip():
+            prior_context_xml += f"    <prior_mse>\n{prior_mse.strip()}\n    </prior_mse>\n"
+        prior_context_xml += "  </prior_session_context>\n"
+
     return (
         "<session_inputs>\n"
         "  <therapist_dictation>\n"
@@ -3961,6 +3971,7 @@ def _build_gemini_contents(transcript: str, followup_section: str, scribble_cont
         + "  <scribble_notes>\n"
         f"{scribble_context or 'None provided.'}\n"
         "  </scribble_notes>\n"
+        + prior_context_xml +
         "</session_inputs>"
     )
 
@@ -3970,6 +3981,8 @@ async def _precompute_draft_background(
     transcript: str,
     scribble_context: str,
     session_category: str,
+    prior_plan: str = "",
+    prior_mse: str = "",
 ):
     """Background task to generate and cache the Pass 3A draft note."""
     try:
@@ -3980,6 +3993,8 @@ async def _precompute_draft_background(
             followup_answers="",
             session_category=session_category,
             req_id=req_id,
+            prior_plan=prior_plan,
+            prior_mse=prior_mse,
         )
         if draft:
             logger.info(f"[{req_id}] Background pre-computation: Pass 3A draft complete.")
@@ -3998,6 +4013,8 @@ async def generate_note_pass_3a(
     followup_answers: str,
     session_category: str,
     req_id: str,
+    prior_plan: str = "",
+    prior_mse: str = "",
 ) -> ClinicalNoteSchema | None:
     """
     Pass 3A — Fast extraction via Gemini 2.5 Flash.
@@ -4010,7 +4027,9 @@ async def generate_note_pass_3a(
         followup_section = f"ADDITIONAL DETAILS FROM FOLLOW-UP ANSWERS:\n{followup_answers}\n"
 
     system_instruction = _build_xml_system_instruction(session_category)
-    gemini_contents = _build_gemini_contents(transcript, followup_section, scribble_context)
+    gemini_contents = _build_gemini_contents(
+        transcript, followup_section, scribble_context, prior_plan, prior_mse
+    )
 
     if vertex_client:
         try:
@@ -4048,6 +4067,8 @@ async def generate_note_pass_3b_pro(
     followup_answers: str,
     session_category: str,
     req_id: str,
+    prior_plan: str = "",
+    prior_mse: str = "",
 ) -> ProInferentialFieldsSchema | None:
     """
     Pass 3B Pro — Populates the 10 inferential fields via Gemini 2.5 Pro.
@@ -4058,7 +4079,9 @@ async def generate_note_pass_3b_pro(
         followup_section = f"ADDITIONAL DETAILS FROM FOLLOW-UP ANSWERS:\n{followup_answers}\n"
 
     system_instruction = _build_pro_inferential_system_instruction(session_category)
-    gemini_contents = _build_gemini_contents(transcript, followup_section, scribble_context)
+    gemini_contents = _build_gemini_contents(
+        transcript, followup_section, scribble_context, prior_plan, prior_mse
+    )
 
     # ── LAYER 1: Gemini 2.5 Pro via Vertex AI ────────────────────────────────
     if vertex_client:
@@ -4140,6 +4163,8 @@ async def generate_note(
     req_id: str = "",
     draft_note_json: str | None = None,
     begin_session_id: str | None = None,
+    prior_plan: str = "",
+    prior_mse: str = "",
 ) -> ClinicalNoteSchema:
     """
     Call 3 — Generate a fully structured clinical note (JSON).
@@ -4192,6 +4217,8 @@ async def generate_note(
             followup_answers=followup_answers,
             session_category=session_category,
             req_id=req_id,
+            prior_plan=prior_plan,
+            prior_mse=prior_mse,
         )
     else:
         # Run both Flash CoT and Pro in parallel
@@ -4202,6 +4229,8 @@ async def generate_note(
             followup_answers=followup_answers,
             session_category=session_category,
             req_id=req_id,
+            prior_plan=prior_plan,
+            prior_mse=prior_mse,
         )
         pro_task = generate_note_pass_3b_pro(
             transcript=transcript,
@@ -4209,6 +4238,8 @@ async def generate_note(
             followup_answers=followup_answers,
             session_category=session_category,
             req_id=req_id,
+            prior_plan=prior_plan,
+            prior_mse=prior_mse,
         )
         
         flash_note, pro_fields = await asyncio.gather(flash_task, pro_task)
@@ -4685,6 +4716,14 @@ async def begin_session(
         default="progress",
         description="Session category explicitly set by therapist: intake or progress"
     ),
+    prior_plan: str = Form(
+        default="",
+        description="Prior Plan block text from EMR"
+    ),
+    prior_mse: str = Form(
+        default="",
+        description="Prior MSE block text from EMR"
+    ),
 ):
     _cleanup_draft_cache()
     req_id = _new_req_id()
@@ -4870,6 +4909,8 @@ async def begin_session(
             followup_answers="",
             session_category=detected_session_type,
             req_id=req_id,
+            prior_plan=prior_plan,
+            prior_mse=prior_mse,
         )
         return BeginSessionResponse(
             request_id=req_id,
@@ -4891,6 +4932,8 @@ async def begin_session(
                 transcript=corrected_transcript,
                 scribble_context=scribble_context,
                 session_category=detected_session_type,
+                prior_plan=prior_plan,
+                prior_mse=prior_mse,
             )
         )
         _draft_cache[req_id] = (task, time.time())
@@ -4969,6 +5012,14 @@ async def complete_note(
         default=None,
         description="The request_id from the corresponding /begin-session call"
     ),
+    prior_plan: str = Form(
+        default="",
+        description="Prior Plan block text from EMR"
+    ),
+    prior_mse: str = Form(
+        default="",
+        description="Prior MSE block text from EMR"
+    ),
 ):
     req_id = _new_req_id()
     logger.info(f"[{req_id}] /complete-note")
@@ -5021,6 +5072,8 @@ async def complete_note(
         req_id=req_id,
         draft_note_json=draft_note_json,
         begin_session_id=begin_session_id,
+        prior_plan=prior_plan,
+        prior_mse=prior_mse,
     )
 
     return CompleteNoteResponse(

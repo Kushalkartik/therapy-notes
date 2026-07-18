@@ -856,10 +856,27 @@
                     <div class="section-header">
                         <label class="section-title">Session Category</label>
                     </div>
-                    <select id="sessionCategoryInput" class="section-input" style="width: 100%; margin-bottom: 0.5rem;">
+                    <select id="sessionCategoryInput" class="section-input" style="width: 100%; margin-bottom: 0.5rem;" onchange="togglePriorSessionInputs()">
                         <option value="intake">Intake Session</option>
                         <option value="progress" selected>Follow-up Session</option>
                     </select>
+                </div>
+
+                <!-- Prior Session Context Section (Loopback) -->
+                <div class="input-section" id="priorSessionContainer" style="display: block; margin-top: 1rem; margin-bottom: 1.5rem; background: rgba(37, 99, 235, 0.03); border: 1px dashed var(--border-color); border-radius: 8px; padding: 1rem;">
+                    <div style="font-weight: 600; font-size: 13px; color: var(--text-primary); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                        🔄 Prior Session EMR Blocks (Optional loopback context)
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        <div>
+                            <label class="section-title" style="font-size: 11px; margin-bottom: 0.25rem; font-weight: 500; display: inline-block;">Prior Session Plan &amp; Interventions Block</label>
+                            <textarea id="priorPlanInput" class="section-textarea" style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;" placeholder="Paste the prior session's EMR Plan block here..."></textarea>
+                        </div>
+                        <div>
+                            <label class="section-title" style="font-size: 11px; margin-bottom: 0.25rem; font-weight: 500; display: inline-block;">Prior Session MSE &amp; Risk Block</label>
+                            <textarea id="priorMseInput" class="section-textarea" style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;" placeholder="Paste the prior session's EMR MSE block here..."></textarea>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Audio Input Section -->
@@ -985,30 +1002,58 @@
                 </div>
             </div>
 
-            <!-- EMR Note Display -->
-            <div class="emr-note-container no-print" id="emrSingleContainer">
-                <div class="emr-note-title">📋 Copy EMR Record Block (Editable)</div>
-                <textarea id="emrNoteText" class="emr-note-text" spellcheck="false"></textarea>
-                <button id="copyEmrBtn" class="btn btn-success btn-block copy-emr-btn" style="margin-top: 1rem;">
-                    Copy to EMR
-                </button>
-            </div>
-
-            <div class="emr-note-container no-print" id="emrIntakeContainer" style="display: none; flex-direction: column; gap: 1.5rem;">
-                <div class="card" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
-                    <div class="emr-note-title" style="font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 0.5rem; color: var(--text-primary);">📜 Document 1: Client History Note</div>
-                    <textarea id="emrHistoryText" class="emr-note-text" style="height: 150px; margin-top: 0.75rem;" spellcheck="false"></textarea>
-                    <button id="copyHistoryBtn" class="btn btn-success btn-block" style="margin-top: 0.75rem;">
-                        Copy History Note
+            <!-- Unified 5-Block EMR Note Display -->
+            <div class="emr-note-container no-print" id="emrUnifiedContainer" style="display: flex; flex-direction: column; gap: 1.5rem; width: 100%;">
+                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); padding: 1rem; border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                    <div style="font-weight: 700; color: var(--text-primary); font-size: 16px; display: flex; align-items: center; gap: 0.5rem;">📋 Copy EMR Record Blocks</div>
+                    <button id="copyFullNoteBtn" class="btn btn-primary" style="margin: 0; padding: 0.5rem 1rem; font-size: 14px;">
+                        Copy Full Note
                     </button>
                 </div>
-                
-                <div class="card" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
-                    <div class="emr-note-title" style="font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 0.5rem; color: var(--text-primary);">🧠 Document 2: Clinical &amp; MSE Note</div>
-                    <textarea id="emrMseText" class="emr-note-text" style="height: 250px; margin-top: 0.75rem;" spellcheck="false"></textarea>
-                    <button id="copyMseBtn" class="btn btn-success btn-block" style="margin-top: 0.75rem;">
-                        Copy Clinical &amp; MSE Note
-                    </button>
+
+                <!-- 1. History Block -->
+                <div class="card emr-block-card" id="emrHistoryCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">📜 1. History Block (HPI &amp; Past History)</span>
+                        <button id="copyHistoryBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                    </div>
+                    <textarea id="emrHistoryText" class="emr-note-text" style="height: 150px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                </div>
+
+                <!-- 2. MSE Block -->
+                <div class="card emr-block-card" id="emrMseCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">🧠 2. Mental Status Examination (MSE) Block</span>
+                        <button id="copyMseBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                    </div>
+                    <textarea id="emrMseText" class="emr-note-text" style="height: 200px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                </div>
+
+                <!-- 3. Risk Assessment Block -->
+                <div class="card emr-block-card" id="emrRiskCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">⚠️ 3. Risk Assessment &amp; Formulation Block</span>
+                        <button id="copyRiskBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                    </div>
+                    <textarea id="emrRiskText" class="emr-note-text" style="height: 180px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                </div>
+
+                <!-- 4. Clinical Formulation Block -->
+                <div class="card emr-block-card" id="emrFormulationCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">🔍 4. Clinical Formulation / 4Ps Block</span>
+                        <button id="copyFormulationBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                    </div>
+                    <textarea id="emrFormulationText" class="emr-note-text" style="height: 150px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                </div>
+
+                <!-- 5. Plan & Interventions Block -->
+                <div class="card emr-block-card" id="emrPlanCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">📅 5. Plan, Interventions &amp; Diagnosis Block</span>
+                        <button id="copyPlanBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                    </div>
+                    <textarea id="emrPlanText" class="emr-note-text" style="height: 220px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
                 </div>
             </div>
 
@@ -1178,12 +1223,31 @@
         const btnSubmitClarify = document.getElementById('btnSubmitClarify');
 
         // Results DOM
-        const emrNoteText = document.getElementById('emrNoteText');
-        const copyEmrBtn = document.getElementById('copyEmrBtn');
+        const emrHistoryText = document.getElementById('emrHistoryText');
+        const emrMseText = document.getElementById('emrMseText');
+        const emrRiskText = document.getElementById('emrRiskText');
+        const emrFormulationText = document.getElementById('emrFormulationText');
+        const emrPlanText = document.getElementById('emrPlanText');
         const newSessionBtn = document.getElementById('newSessionBtn');
 
         const loadingOverlay = document.getElementById('loadingOverlay');
         const loadingStatus = document.getElementById('loadingStatus');
+
+        // Toggle Prior Session Inputs display based on category
+        window.togglePriorSessionInputs = function() {
+            const isProgress = sessionCategoryInput.value === 'progress';
+            const priorSessionContainer = document.getElementById('priorSessionContainer');
+            if (priorSessionContainer) {
+                priorSessionContainer.style.display = isProgress ? 'block' : 'none';
+            }
+        };
+
+        // Attach listener to sessionCategoryInput
+        if (sessionCategoryInput) {
+            sessionCategoryInput.addEventListener('change', togglePriorSessionInputs);
+            // Run initially after DOM settles
+            setTimeout(togglePriorSessionInputs, 50);
+        }
 
         // Helper to escape HTML to prevent XSS
         function escapeHtml(str) {
@@ -1248,7 +1312,7 @@
             if (!value) return;
             const cleaned = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
             setNestedValue(state.note, fieldPath, cleaned);
-            emrNoteText.value = compileEmrNoteInJS(state.note);
+            updateEmrBlocksDisplay();
             renderClinicalDocument();
         };
 
@@ -1266,7 +1330,7 @@
             }
             
             setNestedValue(state.note, fieldPath, fallback);
-            emrNoteText.value = compileEmrNoteInJS(state.note);
+            updateEmrBlocksDisplay();
             renderClinicalDocument();
         };
 
@@ -1313,7 +1377,7 @@
                 if (input) {
                     const newValue = input.value.trim();
                     setNestedValue(state.note, path, newValue);
-                    emrNoteText.value = compileEmrNoteInJS(state.note);
+                    updateEmrBlocksDisplay();
                     renderClinicalDocument();
                 }
             } else if (action === 'cancel') {
@@ -1608,6 +1672,10 @@
             // Add explicit session category
             formData.append('session_category', sessionCategoryInput.value);
 
+            // Add prior session loopback inputs
+            formData.append('prior_plan', document.getElementById('priorPlanInput').value.trim());
+            formData.append('prior_mse', document.getElementById('priorMseInput').value.trim());
+
             showLoading();
 
             try {
@@ -1758,6 +1826,8 @@
             formData.append('custom_vocab', state.customVocab);
             formData.append('follow_up_text', answersString);
             formData.append('session_category', sessionCategoryInput.value);
+            formData.append('prior_plan', document.getElementById('priorPlanInput').value.trim());
+            formData.append('prior_mse', document.getElementById('priorMseInput').value.trim());
             if (state.draftNoteJson) {
                 formData.append('draft_note_json', state.draftNoteJson);
             }
@@ -1920,7 +1990,7 @@
                 const uniqueSentences = [];
                 const seen = new Set();
                 for (const s of sentences) {
-                    const sClean = s.strip ? s.strip() : s.trim();
+                    const sClean = s.trim();
                     if (!sClean) continue;
                     const norm = sClean.toLowerCase().replace(/[^a-z0-9]/g, '');
                     if (!seen.has(norm)) {
@@ -1934,45 +2004,58 @@
             }
 
             const isIntake = (note.session_metadata.session_category || "").toLowerCase().includes("intake");
+            const blocks = {};
 
             if (isIntake) {
-                // ──────────────── INTAKE LAYOUT ────────────────
-                const lines = [];
-
-                // ── Document 1: Client History Note ──
+                // 1. HISTORY BLOCK
                 const histLines = [];
-                histLines.push("=========================================");
-                histLines.push("DOCUMENT 1: CLIENT HISTORY NOTE");
-                histLines.push("=========================================\n");
                 histLines.push(`SESSION CATEGORY: ${note.session_metadata.session_category.toUpperCase()}`);
                 histLines.push(`SESSION TYPE: ${note.session_metadata.session_type.toUpperCase()}`);
                 histLines.push(`DOCUMENTATION STANDARD: ${note.session_metadata.documentation_standard.toUpperCase()}\n`);
 
+                const hpi = note.hpi_section;
+                const NOT_REPORTED = new Set([
+                    "history of present illness not reported in this session.",
+                    "history of present illness not reported in this session",
+                    "not reported"
+                ]);
+                if (hpi) {
+                    const hpiNarrative = (hpi.history_of_present_illness || "").trim();
+                    if (hpiNarrative && !NOT_REPORTED.has(hpiNarrative.toLowerCase())) {
+                        histLines.push("HISTORY OF PRESENT ILLNESS (HPI):\n");
+                        histLines.push(`  ${clean(hpiNarrative)}\n`);
+                    }
+                }
+
                 if (hist) {
-                    histLines.push("PAST HISTORY:");
-                    histLines.push(`  * Psychiatric History: ${clean(hist.psychiatric_history)}`);
-                    histLines.push(`  * Medical History: ${clean(hist.medical_history)}`);
-                    histLines.push(`  * Family History: ${clean(hist.family_history)}`);
-                    histLines.push(`  * Social & Developmental History: ${clean(hist.social_developmental_history)}`);
-                    histLines.push(`  * Substance Use History: ${clean(hist.substance_use_history)}`);
+                    histLines.push("PAST HISTORY:\n");
+                    const _ND = "not documented";
+                    if (hist.psychiatric_history.trim().toLowerCase() !== _ND) {
+                        histLines.push(`  * Psychiatric History: ${clean(hist.psychiatric_history)}`);
+                    }
+                    if (hist.medical_history.trim().toLowerCase() !== _ND) {
+                        histLines.push(`  * Medical History: ${clean(hist.medical_history)}`);
+                    }
+                    if (hist.family_history.trim().toLowerCase() !== _ND) {
+                        histLines.push(`  * Family History: ${clean(hist.family_history)}`);
+                    }
+                    if (hist.social_developmental_history.trim().toLowerCase() !== _ND) {
+                        histLines.push(`  * Social & Developmental History: ${clean(hist.social_developmental_history)}`);
+                    }
+                    if (hist.substance_use_history.trim().toLowerCase() !== _ND) {
+                        histLines.push(`  * Substance Use History: ${clean(hist.substance_use_history)}`);
+                    }
                 } else {
                     histLines.push("PAST HISTORY:\n  * Not documented in this session.");
                 }
-                lines.push(histLines.join('\n'));
+                blocks.history = histLines.join('\n').trim();
 
-                // ── Document 2: Clinical & MSE Note ──
+                // 2. MSE BLOCK
                 const mseLines = [];
-                mseLines.push("=========================================");
-                mseLines.push("DOCUMENT 2: CLINICAL & MSE NOTE");
-                mseLines.push("=========================================\n");
-
-                // DATA
-                mseLines.push("DATA:");
                 if (p.chief_concern && p.chief_concern.trim()) {
-                    mseLines.push(`- CHIEF CONCERN: ${clean(p.chief_concern)}`);
+                    mseLines.push(`CHIEF CONCERN: ${clean(p.chief_concern)}\n`);
                 }
-
-                mseLines.push("- MENTAL STATUS EXAMINATION (MSE):");
+                mseLines.push("MENTAL STATUS EXAMINATION (MSE):");
                 mseLines.push(`  * Appearance: ${clean(p.appearance)}`);
                 mseLines.push(`  * Behaviour & Speech: ${clean(p.behaviour_and_speech)}`);
                 mseLines.push(`  * Mood (Subjective): ${clean(p.mood)}`);
@@ -1985,11 +2068,63 @@
 
                 const themes = (p.significant_themes && p.significant_themes.length > 0) ? p.significant_themes.join('; ') : '';
                 if (themes.trim()) {
-                    mseLines.push(`- SIGNIFICANT THEMES: ${themes.trim()}`);
+                    mseLines.push(`\nSIGNIFICANT THEMES: ${themes.trim()}`);
+                }
+                blocks.mse = mseLines.join('\n').trim();
+
+                // 3. RISK ASSESSMENT BLOCK
+                const riskLines = ["RISK ASSESSMENT & RISK FORMULATION:"];
+                riskLines.push(`  * Risk Level: ${clean(r.risk_level)}`);
+                riskLines.push(`  * Suicidal Ideation Status: ${clean(r.suicidal_ideation_status)}`);
+                riskLines.push(`  * Self-Harm Status: ${clean(r.self_harm_status)}`);
+                riskLines.push(`  * Harm to Others Status: ${clean(r.harm_to_others_status)}`);
+                riskLines.push(`  * Lethality Assessment: ${clean(r.lethality_assessment)}`);
+                riskLines.push(`  * Clinical Risk Reasoning: ${clean(r.clinical_reasoning)}`);
+                
+                const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
+                if (protective.trim()) {
+                    riskLines.push(`  * Protective Factors: ${clean(protective)}`);
+                }
+                if (r.safety_plan_details && r.safety_plan_details.trim()) {
+                    riskLines.push(`  * Safety Plan Details: ${clean(r.safety_plan_details)}`);
                 }
 
+                const actions = [];
+                if (r.safety_plan_discussed) actions.push("Safety plan discussed");
+                if (r.crisis_resources_provided) actions.push("Crisis resources provided");
+                if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
+                if (actions.length > 0) {
+                    riskLines.push(`  * Crisis Protocols: ${actions.join('; ')}.`);
+                }
+                blocks.risk = riskLines.join('\n').trim();
+
+                // 4. CLINICAL FORMULATION (4Ps)
+                const fps = note.four_ps_formulation;
+                const NOT_REPORTED_4P = new Set(["not reported", "not reported in this session.", "no historical predisposing factors reported in this session.", "no specific precipitating stressors identified.", "no perpetuating factors identified in this session.", "no protective factors explicitly reported in this session."]);
+                const fpsLines = ["CLINICAL FORMULATION (4Ps MODEL):"];
+                if (fps) {
+                    if (fps.predisposing_factors && !NOT_REPORTED_4P.has(fps.predisposing_factors.trim().toLowerCase())) {
+                        fpsLines.push(`  * Predisposing Factors: ${clean(fps.predisposing_factors)}`);
+                    }
+                    if (fps.precipitating_factors && !NOT_REPORTED_4P.has(fps.precipitating_factors.trim().toLowerCase())) {
+                        fpsLines.push(`  * Precipitating Factors: ${clean(fps.precipitating_factors)}`);
+                    }
+                    if (fps.perpetuating_factors && !NOT_REPORTED_4P.has(fps.perpetuating_factors.trim().toLowerCase())) {
+                        fpsLines.push(`  * Perpetuating Factors: ${clean(fps.perpetuating_factors)}`);
+                    }
+                    if (fps.protective_factors && !NOT_REPORTED_4P.has(fps.protective_factors.trim().toLowerCase())) {
+                        fpsLines.push(`  * Protective Factors: ${clean(fps.protective_factors)}`);
+                    }
+                }
+                if (fpsLines.length === 1) {
+                    fpsLines.push("  * No historical predisposing or maintaining factors documented.");
+                }
+                blocks.formulation = fpsLines.join('\n').trim();
+
+                // 5. PLAN & INTERVENTIONS BLOCK
+                const planLines = [];
                 const interventionsLines = [];
-                if (il.primary_modality && il.primary_modality.trim()) {
+                if (il.primary_modality && il.primary_modality.strip ? il.primary_modality.strip() : (il.primary_modality || '').trim()) {
                     interventionsLines.push(`  * Modality: ${clean(il.primary_modality)}`);
                 }
                 const techniques = (il.specific_techniques && il.specific_techniques.length > 0) ? il.specific_techniques.join(', ') : '';
@@ -2004,102 +2139,57 @@
                 }
 
                 if (interventionsLines.length > 0) {
-                    mseLines.push("- INTERVENTIONS & SESSION FLOW:");
-                    mseLines.push(...interventionsLines);
-                }
-                lines.push(mseLines.join('\n'));
-
-                // RISK ASSESSMENT & RISK FORMULATION
-                const riskLines = ["RISK ASSESSMENT & RISK FORMULATION:"];
-                riskLines.push(`- RISK LEVEL: ${clean(r.risk_level)}`);
-                riskLines.push(`- SUICIDAL IDEATION STATUS: ${clean(r.suicidal_ideation_status)}`);
-                riskLines.push(`- SELF-HARM STATUS: ${clean(r.self_harm_status)}`);
-                riskLines.push(`- HARM TO OTHERS STATUS: ${clean(r.harm_to_others_status)}`);
-                riskLines.push(`- LETHALITY ASSESSMENT: ${clean(r.lethality_assessment)}`);
-                riskLines.push(`- CLINICAL RISK REASONING: ${clean(r.clinical_reasoning)}`);
-
-                const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
-                if (protective && protective !== "None documented" && protective !== "None") {
-                    riskLines.push(`- PROTECTIVE FACTORS: ${clean(protective)}`);
-                }
-                if (r.safety_plan_details && r.safety_plan_details.trim() !== "") {
-                    riskLines.push(`- SAFETY PLAN DETAILS: ${clean(r.safety_plan_details)}`);
+                    planLines.push("INTERVENTIONS & SESSION FLOW:");
+                    planLines.push(...interventionsLines);
+                    planLines.push("");
                 }
 
-                const actions = [];
-                if (r.safety_plan_discussed) actions.push("Safety plan discussed");
-                if (r.crisis_resources_provided) actions.push("Crisis resources provided");
-                if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
-                if (actions.length > 0) {
-                    riskLines.push(`- CRISIS PROTOCOLS: ${actions.join('; ')}.`);
-                }
-                lines.push(riskLines.join('\n'));
-
-                // ASSESSMENT
-                const assessmentLines = ["ASSESSMENT:"];
-                if (a.clinical_formulation && a.clinical_formulation.trim()) {
-                    assessmentLines.push(`- CLINICAL FORMULATION: ${clean(a.clinical_formulation)}`);
-                }
-                if (a.working_diagnosis && a.working_diagnosis.trim()) {
-                    assessmentLines.push(`- WORKING DIAGNOSIS: ${clean(a.working_diagnosis)}`);
-                }
-                lines.push(assessmentLines.join('\n'));
-
-                // PLAN
-                const planLines = ["PLAN:"];
+                planLines.push("PLAN:");
                 if (pl.between_session_tasks && pl.between_session_tasks.trim()) {
-                    planLines.push(`- BETWEEN-SESSION TASKS: ${clean(pl.between_session_tasks)}`);
+                    planLines.push(`  * Between-Session Tasks: ${clean(pl.between_session_tasks)}`);
                 }
                 const skills = (pl.skills_to_practise && pl.skills_to_practise.length > 0) ? pl.skills_to_practise.join(', ') : '';
                 if (skills.trim()) {
-                    planLines.push(`- SKILLS TO PRACTISE: ${clean(skills)}`);
+                    planLines.push(`  * Skills to Practise: ${clean(skills)}`);
                 }
                 let cleanedNextFocus = clean(pl.next_session_focus);
                 if (!cleanedNextFocus || cleanedNextFocus === "None documented") {
                     cleanedNextFocus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.";
                 }
-                planLines.push(`- NEXT SESSION FOCUS: ${cleanedNextFocus}`);
-                if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
-                    planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
+                planLines.push(`  * Next Session Focus: ${cleanedNextFocus}`);
+                if (pl.referrals && pl.referrals.trim()) {
+                    planLines.push(`  * Referrals: ${clean(pl.referrals)}`);
                 }
-
-                
                 const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
                 if (nextAppStr && !nextAppStr.includes("not scheduled")) {
-                    planLines.push(`- NEXT APPOINTMENT: ${clean(pl.next_appointment)}`);
+                    planLines.push(`  * Next Appointment: ${clean(pl.next_appointment)}`);
                 }
-                lines.push(planLines.join('\n'));
 
-                // ICD
-                const icdLines = [];
+                planLines.push("\nICD-11 CODE & DIAGNOSTIC CLASSIFICATION:");
                 const confidence = a.icd11_confidence || "Low";
                 const confidenceBadge = {
                     "High": "✓ Confirmed",
                     "Medium": "Review Recommended",
                     "Low": "Requires Clinician Verification"
                 }[confidence] || "Requires Clinician Verification";
-
-                icdLines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
+                planLines.push(`  * Working Diagnosis: ${clean(a.working_diagnosis)}`);
+                planLines.push(`  * Primary Code: ${a.icd11_code}  [${confidenceBadge}]`);
                 if (a.icd11_confidence_reason && a.icd11_confidence_reason !== "None documented" && a.icd11_confidence_reason !== "") {
-                    icdLines.push(`ICD-11 CONFIDENCE REASON: ${clean(a.icd11_confidence_reason)}`);
+                    planLines.push(`  * Confidence Reason: ${clean(a.icd11_confidence_reason)}`);
                 }
                 if (a.icd11_differential && a.icd11_differential.length > 0) {
-                    const diffCodes = a.icd11_differential.slice(0, 3).map(code => `\n  * ${code}`).join('');
-                    icdLines.push(`ICD-11 DIFFERENTIALS TO RULE OUT:${diffCodes}`);
+                    planLines.push(`  * Differentials to Rule Out: ${a.icd11_differential.slice(0, 3).join(', ')}`);
                 }
-                icdLines.push(`SESSION CATEGORY: ${note.session_metadata.session_category.toUpperCase()}`);
-                lines.push(icdLines.join('\n'));
-
-                return lines.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
+                blocks.plan = planLines.join('\n').trim();
 
             } else {
-                // ──────────────── PROGRESS LAYOUT ────────────────
-                const lines = [];
+                // 1. HISTORY BLOCK
+                blocks.history = "";
 
-                // DATA
-                const dataLines = ["DATA:"];
+                // 2. MSE BLOCK
+                const dataLines = [];
                 if (p.chief_concern && p.chief_concern.trim()) {
-                    dataLines.push(`- CHIEF CONCERN: ${clean(p.chief_concern)}`);
+                    dataLines.push(`CHIEF CONCERN: ${clean(p.chief_concern)}\n`);
                 }
                 
                 const mseLines = [];
@@ -2122,15 +2212,52 @@
                 }
 
                 if (mseLines.length > 0) {
-                    dataLines.push("- MENTAL STATUS OBSERVATIONS:");
+                    dataLines.push("MENTAL STATUS OBSERVATIONS:");
                     dataLines.push(...mseLines);
                 }
 
                 const themes = (p.significant_themes && p.significant_themes.length > 0) ? p.significant_themes.join('; ') : '';
                 if (themes.trim()) {
-                    dataLines.push(`- SIGNIFICANT THEMES: ${themes.trim()}`);
+                    dataLines.push(`\nSIGNIFICANT THEMES: ${themes.trim()}`);
                 }
+                blocks.mse = dataLines.join('\n').trim();
 
+                // 3. RISK ASSESSMENT BLOCK
+                const riskLines = ["RISK ASSESSMENT:"];
+                riskLines.push(`  * Risk Level: ${clean(r.risk_level)}`);
+                if (r.suicidal_ideation_status && r.suicidal_ideation_status !== "None documented" && r.suicidal_ideation_status !== "Not reported in session summary" && r.suicidal_ideation_status !== "Absent") {
+                    riskLines.push(`  * Suicidal Ideation Status: ${clean(r.suicidal_ideation_status)}`);
+                }
+                if (r.self_harm_status && r.self_harm_status !== "None documented" && r.self_harm_status !== "Not reported in session summary" && r.self_harm_status !== "Absent") {
+                    riskLines.push(`  * Self-Harm Status: ${clean(r.self_harm_status)}`);
+                }
+                if (r.harm_to_others_status && r.harm_to_others_status !== "None documented" && r.harm_to_others_status !== "Not reported in session summary" && r.harm_to_others_status !== "Absent") {
+                    riskLines.push(`  * Harm to Others Status: ${clean(r.harm_to_others_status)}`);
+                }
+                const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
+                if (protective && protective !== "None documented" && protective !== "None") {
+                    riskLines.push(`  * Protective Factors: ${clean(protective)}`);
+                }
+                const actions = [];
+                if (r.safety_plan_discussed) actions.push("Safety plan discussed");
+                if (r.crisis_resources_provided) actions.push("Crisis resources provided");
+                if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
+                if (actions.length > 0) {
+                    riskLines.push(`  * Crisis Protocols: ${actions.join('; ')}.`);
+                }
+                blocks.risk = riskLines.join('\n').trim();
+
+                // 4. CLINICAL FORMULATION BLOCK
+                const formLines = ["CLINICAL FORMULATION UPDATES:"];
+                if (a.clinical_formulation && a.clinical_formulation.trim()) {
+                    formLines.push(`  * Updates: ${clean(a.clinical_formulation)}`);
+                } else {
+                    formLines.push("  * No changes to clinical formulation reported in this session.");
+                }
+                blocks.formulation = formLines.join('\n').trim();
+
+                // 5. PLAN & INTERVENTIONS BLOCK
+                const planLines = [];
                 const interventionsLines = [];
                 if (il.primary_modality && il.primary_modality.trim()) {
                     interventionsLines.push(`  * Modality: ${clean(il.primary_modality)}`);
@@ -2147,101 +2274,78 @@
                 }
 
                 if (interventionsLines.length > 0) {
-                    dataLines.push("- INTERVENTIONS & SESSION FLOW:");
-                    dataLines.push(...interventionsLines);
+                    planLines.push("INTERVENTIONS & SESSION FLOW:");
+                    planLines.push(...interventionsLines);
+                    planLines.push("");
                 }
 
-                lines.push(dataLines.join('\n'));
-
-                // ASSESSMENT
-                const assessmentLines = ["ASSESSMENT:"];
-                if (a.clinical_formulation && a.clinical_formulation.trim()) {
-                    assessmentLines.push(`- CLINICAL FORMULATION UPDATES: ${clean(a.clinical_formulation)}`);
-                }
+                planLines.push("ASSESSMENT:");
                 if (!isAssessmentPlaceholder(a.progress_toward_goals)) {
-                    assessmentLines.push(`- PROGRESS TOWARD GOALS: ${clean(a.progress_toward_goals)}`);
+                    planLines.push(`  * Progress Toward Goals: ${clean(a.progress_toward_goals)}`);
                 }
                 if (!isAssessmentPlaceholder(a.response_to_intervention)) {
-                    assessmentLines.push(`- RESPONSE TO INTERVENTION: ${clean(a.response_to_intervention)}`);
+                    planLines.push(`  * Response to Intervention: ${clean(a.response_to_intervention)}`);
                 }
                 if (a.working_diagnosis && a.working_diagnosis.trim()) {
-                    assessmentLines.push(`- WORKING DIAGNOSIS: ${clean(a.working_diagnosis)}`);
+                    planLines.push(`  * Working Diagnosis: ${clean(a.working_diagnosis)}`);
                 }
-                lines.push(assessmentLines.join('\n'));
+                planLines.push("");
 
-                // PLAN
-                const planLines = ["PLAN:"];
+                planLines.push("PLAN:");
                 if (pl.between_session_tasks && pl.between_session_tasks.trim()) {
-                    planLines.push(`- BETWEEN-SESSION TASKS: ${clean(pl.between_session_tasks)}`);
+                    planLines.push(`  * Between-Session Tasks: ${clean(pl.between_session_tasks)}`);
                 }
                 const skills = (pl.skills_to_practise && pl.skills_to_practise.length > 0) ? pl.skills_to_practise.join(', ') : '';
                 if (skills.trim()) {
-                    planLines.push(`- SKILLS TO PRACTISE: ${clean(skills)}`);
+                    planLines.push(`  * Skills to Practise: ${clean(skills)}`);
                 }
                 let cleanedNextFocus = clean(pl.next_session_focus);
                 if (!cleanedNextFocus || cleanedNextFocus === "None documented") {
                     cleanedNextFocus = "Evaluate clinical presentation and monitor progress with assigned behavioral homework tasks.";
                 }
-                planLines.push(`- NEXT SESSION FOCUS: ${cleanedNextFocus}`);
+                planLines.push(`  * Next Session Focus: ${cleanedNextFocus}`);
                 if (pl.referrals && pl.referrals.trim() && pl.referrals.trim() !== "None" && pl.referrals.trim() !== "None documented" && pl.referrals.trim() !== "No referrals indicated at this time.") {
-                    planLines.push(`- REFERRALS: ${clean(pl.referrals)}`);
+                    planLines.push(`  * Referrals: ${clean(pl.referrals)}`);
                 }
-
-                
                 const nextAppStr = pl.next_appointment ? pl.next_appointment.toLowerCase().trim().replace(/\.$/, '') : "";
                 if (nextAppStr && !nextAppStr.includes("not scheduled")) {
-                    planLines.push(`- NEXT APPOINTMENT: ${clean(pl.next_appointment)}`);
+                    planLines.push(`  * Next Appointment: ${clean(pl.next_appointment)}`);
                 }
-                lines.push(planLines.join('\n'));
 
-                // RISK
-                const riskLines = ["RISK ASSESSMENT:"];
-                riskLines.push(`- RISK LEVEL: ${clean(r.risk_level)}`);
-                if (r.suicidal_ideation_status && r.suicidal_ideation_status !== "None documented" && r.suicidal_ideation_status !== "Not reported in session summary" && r.suicidal_ideation_status !== "Absent") {
-                    riskLines.push(`- SUICIDAL IDEATION STATUS: ${clean(r.suicidal_ideation_status)}`);
-                }
-                if (r.self_harm_status && r.self_harm_status !== "None documented" && r.self_harm_status !== "Not reported in session summary" && r.self_harm_status !== "Absent") {
-                    riskLines.push(`- SELF-HARM STATUS: ${clean(r.self_harm_status)}`);
-                }
-                if (r.harm_to_others_status && r.harm_to_others_status !== "None documented" && r.harm_to_others_status !== "Not reported in session summary" && r.harm_to_others_status !== "Absent") {
-                    riskLines.push(`- HARM TO OTHERS STATUS: ${clean(r.harm_to_others_status)}`);
-                }
-                const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
-                if (protective && protective !== "None documented" && protective !== "None") {
-                    riskLines.push(`- PROTECTIVE FACTORS: ${clean(protective)}`);
-                }
-                const actions = [];
-                if (r.safety_plan_discussed) actions.push("Safety plan discussed");
-                if (r.crisis_resources_provided) actions.push("Crisis resources provided");
-                if (r.crisis_helpline_shared) actions.push("Crisis helpline shared");
-                if (actions.length > 0) {
-                    riskLines.push(`- CRISIS PROTOCOLS: ${actions.join('; ')}.`);
-                }
-                lines.push(riskLines.join('\n'));
-
-                // ICD
-                const icdLines = [];
+                planLines.push("\nICD-11 CODE & DIAGNOSTIC CLASSIFICATION:");
                 const confidence = a.icd11_confidence || "Low";
                 const confidenceBadge = {
                     "High": "✓ Confirmed",
                     "Medium": "Review Recommended",
                     "Low": "Requires Clinician Verification"
                 }[confidence] || "Requires Clinician Verification";
-
-                icdLines.push(`ICD-11 CODE: ${a.icd11_code}  [${confidenceBadge}]`);
+                planLines.push(`  * Primary Code: ${a.icd11_code}  [${confidenceBadge}]`);
                 if (a.icd11_confidence_reason && a.icd11_confidence_reason !== "None documented" && a.icd11_confidence_reason !== "") {
-                    icdLines.push(`ICD-11 CONFIDENCE REASON: ${clean(a.icd11_confidence_reason)}`);
+                    planLines.push(`  * Confidence Reason: ${clean(a.icd11_confidence_reason)}`);
                 }
                 if (a.icd11_differential && a.icd11_differential.length > 0) {
-                    const diffCodes = a.icd11_differential.slice(0, 3).map(code => `\n  * ${code}`).join('');
-                    icdLines.push(`ICD-11 DIFFERENTIALS TO RULE OUT:${diffCodes}`);
+                    planLines.push(`  * Differentials to Rule Out: ${a.icd11_differential.slice(0, 3).join(', ')}`);
                 }
-                icdLines.push(`SESSION CATEGORY: ${note.session_metadata.session_category.toUpperCase()}`);
-
-                lines.push(icdLines.join('\n'));
-
-                return lines.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
+                blocks.plan = planLines.join('\n').trim();
             }
+
+            // Stitched representation
+            const stitched = [];
+            if (isIntake) {
+                stitched.push("=========================================\nDOCUMENT 1: CLIENT HISTORY NOTE\n=========================================\n" + blocks.history);
+                stitched.push("=========================================\nDOCUMENT 2: CLINICAL & MSE NOTE\n=========================================\n" + blocks.mse);
+                stitched.push(blocks.risk);
+                stitched.push(blocks.formulation);
+                stitched.push(blocks.plan);
+            } else {
+                stitched.push("=========================================\nCLINICAL & MSE PROGRESS NOTE\n=========================================\n" + blocks.mse);
+                stitched.push(blocks.risk);
+                stitched.push(blocks.formulation);
+                stitched.push(blocks.plan);
+            }
+
+            blocks.fullNote = stitched.join('\n\n').replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
+            return blocks;
         }
 
         // Render Clinical Document inside the container
@@ -3273,16 +3377,47 @@
             note.risk_assessment.crisis_helpline_shared = document.getElementById('edit_crisis_helpline_shared').checked;
 
             // Recalculate formatted note
-            note.formatted_note = compileEmrNoteInJS(note);
+            updateEmrBlocksDisplay();
+        }
+
+        // Populate and update EMR 5-Block display textareas
+        function updateEmrBlocksDisplay() {
+            if (!state.note) return;
+            const compiled = compileEmrNoteInJS(state.note);
             
-            if (isIntake) {
-                const parts = note.formatted_note.split(/={40,}\s*\nDOCUMENT \d+: [^\n]*\n={40,}/i);
-                document.getElementById('emrHistoryText').value = parts[1] ? parts[1].trim() : '';
-                document.getElementById('emrMseText').value = parts[2] ? parts[2].trim() : '';
-            } else {
-                emrNoteText.value = note.formatted_note;
+            // Populate the textareas
+            if (document.getElementById('emrHistoryText')) {
+                document.getElementById('emrHistoryText').value = compiled.history || '';
             }
-        }// Display Generated Note
+            if (document.getElementById('emrMseText')) {
+                document.getElementById('emrMseText').value = compiled.mse || '';
+            }
+            if (document.getElementById('emrRiskText')) {
+                document.getElementById('emrRiskText').value = compiled.risk || '';
+            }
+            if (document.getElementById('emrFormulationText')) {
+                document.getElementById('emrFormulationText').value = compiled.formulation || '';
+            }
+            if (document.getElementById('emrPlanText')) {
+                document.getElementById('emrPlanText').value = compiled.plan || '';
+            }
+
+            // Sync full note text
+            state.compiledFullNote = compiled.fullNote || '';
+
+            // Hide/show History card dynamically
+            const isIntake = (state.note.session_metadata.session_category || "").toLowerCase().includes("intake");
+            const emrHistoryCard = document.getElementById('emrHistoryCard');
+            if (emrHistoryCard) {
+                if (isIntake) {
+                    emrHistoryCard.style.display = 'flex';
+                } else {
+                    emrHistoryCard.style.display = 'none';
+                }
+            }
+        }
+
+        // Display Generated Note
         function displayResults(clinicalNote, corrections) {
             hideLoading();
             state.note = clinicalNote;
@@ -3299,27 +3434,8 @@
             });
             document.getElementById('printTimestamp').textContent = state.generationTimestamp;
 
-            const isIntake = (clinicalNote.session_metadata.session_category || "").toLowerCase().includes("intake");
-            const emrSingleContainer = document.getElementById('emrSingleContainer');
-            const emrIntakeContainer = document.getElementById('emrIntakeContainer');
-            
-            if (isIntake) {
-                emrSingleContainer.style.display = 'none';
-                emrIntakeContainer.style.display = 'flex';
-                
-                const noteText = clinicalNote.formatted_note || '';
-                const parts = noteText.split(/={40,}\s*\nDOCUMENT \d+: [^\n]*\n={40,}/i);
-                
-                const historyTextVal = parts[1] ? parts[1].trim() : '';
-                const mseTextVal = parts[2] ? parts[2].trim() : '';
-                
-                document.getElementById('emrHistoryText').value = historyTextVal;
-                document.getElementById('emrMseText').value = mseTextVal;
-            } else {
-                emrSingleContainer.style.display = 'block';
-                emrIntakeContainer.style.display = 'none';
-                emrNoteText.value = clinicalNote.formatted_note || '';
-            }
+            // Update blocks and set textareas
+            updateEmrBlocksDisplay();
 
             // Render corrections log
             const correctionsList = document.getElementById('correctionsList');
@@ -3345,46 +3461,31 @@
             resultsScreen.classList.add('active');
         }
 
-        // Copy Note to Clipboard
-        function copyEmrTextToClipboard() {
-            const isIntake = (state.note && state.note.session_metadata.session_category || "").toLowerCase().includes("intake");
-            let noteText = '';
-            if (isIntake) {
-                const histTxt = document.getElementById('emrHistoryText').value;
-                const mseTxt = document.getElementById('emrMseText').value;
-                noteText = histTxt + "\n\n" + mseTxt;
-            } else {
-                noteText = emrNoteText.value;
-            }
-            navigator.clipboard.writeText(noteText).then(() => {
-                alert('✓ EMR Record copied to clipboard!');
-            }).catch(err => {
-                alert('Copying failed: ' + err);
-            });
-        }
-
-        function copyHistoryTextToClipboard() {
-            const txt = document.getElementById('emrHistoryText').value;
+        // Clipboard copy actions
+        function copyBlockToClipboard(elementId, blockName) {
+            const txt = document.getElementById(elementId).value;
             navigator.clipboard.writeText(txt).then(() => {
-                alert('✓ Client History Note copied to clipboard!');
+                alert(`✓ ${blockName} copied to clipboard!`);
             }).catch(err => {
                 alert('Copying failed: ' + err);
             });
         }
 
-        function copyMseTextToClipboard() {
-            const txt = document.getElementById('emrMseText').value;
-            navigator.clipboard.writeText(txt).then(() => {
-                alert('✓ Clinical & MSE Note copied to clipboard!');
+        function copyFullNoteToClipboard() {
+            navigator.clipboard.writeText(state.compiledFullNote || '').then(() => {
+                alert('✓ Full EMR Note copied to clipboard!');
             }).catch(err => {
                 alert('Copying failed: ' + err);
             });
         }
 
-        copyEmrBtn.addEventListener('click', copyEmrTextToClipboard);
-        document.getElementById('copyHistoryBtn').addEventListener('click', copyHistoryTextToClipboard);
-        document.getElementById('copyMseBtn').addEventListener('click', copyMseTextToClipboard);
-        document.getElementById('copyToClipboardBtn').addEventListener('click', copyEmrTextToClipboard);
+        document.getElementById('copyHistoryBtn').addEventListener('click', () => copyBlockToClipboard('emrHistoryText', 'History Block'));
+        document.getElementById('copyMseBtn').addEventListener('click', () => copyBlockToClipboard('emrMseText', 'MSE Block'));
+        document.getElementById('copyRiskBtn').addEventListener('click', () => copyBlockToClipboard('emrRiskText', 'Risk Assessment Block'));
+        document.getElementById('copyFormulationBtn').addEventListener('click', () => copyBlockToClipboard('emrFormulationText', 'Clinical Formulation Block'));
+        document.getElementById('copyPlanBtn').addEventListener('click', () => copyBlockToClipboard('emrPlanText', 'Plan & Interventions Block'));
+        document.getElementById('copyFullNoteBtn').addEventListener('click', copyFullNoteToClipboard);
+        document.getElementById('copyToClipboardBtn').addEventListener('click', copyFullNoteToClipboard);
 
         // Print and Download
         document.getElementById('downloadPdfBtn').addEventListener('click', () => {

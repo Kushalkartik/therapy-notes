@@ -989,24 +989,36 @@ class ClientPresentationSchema(BaseModel):
     @classmethod
     def validate_thought_content(cls, v: str) -> str:
         v_clean = v.strip()
-        lower_v = v_clean.lower()
         
-        NOT_DOCUMENTED_PHRASES = ("no specific thought content", "not documented", "not assessed", "not reported", "not observed", "none documented", "n/a")
-        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES) and not any(k in lower_v for k in ("worry", "fear", "anxiety", "distortion", "belief", "rule", "perfectionism")):
-            return "No specific thought distortions explicitly verbalized in this session."
-
+        # Split into sentences and filter out any risk-related phrases
         sentences = re.split(r'(?<=[.!?])\s+', v_clean)
         clean_sentences = []
-        risk_keywords = ("suicid", "self-harm", "harm to others", "homicid", "hi/si", "si/hi", "self harm")
+        risk_keywords = ("suicid", "self-harm", "harm to others", "homicid", "hi/si", "si/hi", "self harm", "violence", "homicidal")
         for sentence in sentences:
             s_lower = sentence.lower()
             if not any(kw in s_lower for kw in risk_keywords):
                 clean_sentences.append(sentence)
-
-        if not clean_sentences:
-            return "No specific thought distortions explicitly verbalized in this session."
+                
+        # Rejoin and check content
+        joined = " ".join(clean_sentences).strip()
+        joined_lower = joined.lower()
         
-        return " ".join(clean_sentences)
+        NOT_DOCUMENTED_PHRASES = (
+            "no specific thought content", 
+            "not documented", 
+            "not assessed", 
+            "not reported", 
+            "not observed", 
+            "none documented", 
+            "n/a", 
+            "no specific thought distortions"
+        )
+        # If it only contains fallback text and no actual cognitive distortions:
+        if not joined or any(phrase == joined_lower or phrase in joined_lower for phrase in NOT_DOCUMENTED_PHRASES):
+            if not any(k in joined_lower for k in ("worry", "fear", "anxiety", "distortion", "belief", "rule", "perfectionism", "catastrophiz", "should", "must", "rigid")):
+                return "No specific thought distortions explicitly verbalized in this session."
+                
+        return joined
 
     @field_validator("significant_themes", mode="before")
     @classmethod
@@ -3054,6 +3066,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
     <mse_field name="thought_content">
       COGNITIVE CONTENT ONLY — specific ideas, beliefs, mental statements client verbalized.
       - Include ONLY: hopelessness statements, worthlessness beliefs, guilt cognitions, ruminative thought patterns, intrusive thoughts, catastrophizing beliefs, perfectionistic rules, or self-blame cognitions (e.g. "verbalized fear of disappointing parents", "expressed belief that academic performance defines self-worth").
+      - ACTIVE EXTRACTION MANDATE: Proactively extract and identify cognitive distortions, perfectionistic rules, or catastrophizing patterns mentioned anywhere in the therapist's inputs (including clinical understanding/formulation answers or dictations). Frame these cognitively as specific voiced ideas or beliefs of the client (e.g. 'Client expressed ruminative thoughts regarding...', 'Client verbalized perfectionistic rules about...').
       - CRITICAL RULE: DO NOT list or repeat suicidal ideation status, self-harm, or homicidal intent denial statements here. Risk and safety statements are documented exclusively in the dedicated Risk Assessment section. Focus purely on general cognitive content.
       - HARD PROHIBITION: Do NOT write feelings or emotions (e.g. "feeling defeated", "feeling demotivated" are feelings, do not put them here).
       - Absent: write exactly "No specific thought content reported in this session."
@@ -3145,6 +3158,9 @@ def _build_xml_system_instruction(session_category: str) -> str:
     <differential_format>List exactly 2-3 alternative codes in this format:
       "[Code] ([Name]) — Consider if: [short criterion]. Less likely because: [short differentiator]."
     </differential_format>
+    <exact_title_rule>
+      Use the exact title of the official ICD-11 diagnosis. Do NOT append DSM-5 descriptive specifiers (e.g. 'with anxious mood', 'with depressed mood', 'mild/moderate/severe episode') to the diagnosis name unless those specifiers are explicitly part of the official ICD-11 code title (e.g. use exactly 'Adjustment Disorder' for 6B43, not 'Adjustment Disorder with Anxious Mood').
+    </exact_title_rule>
   </rule>
 
   <rule id="R8" name="RISK_AND_SAFETY">
@@ -3157,6 +3173,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
 
   <rule id="R9" name="INSIGHT_AND_CONSENT">
     insight_and_judgement: Describe only what was explicitly observed or discussed.
+    - VERBATIM FIDELITY: If the therapist explicitly rates or describes the client's insight level in the inputs (e.g. "good insight", "fair insight", "limited insight"), you MUST adopt this rating verbatim. Do not alter or downgrade it.
     Consent/capacity: Include only if explicitly discussed in this session.
     Intake default if not discussed: "Insight and judgement not assessed in this session."
     Progress default if not discussed: "Insight and judgement not assessed in this session."
@@ -3173,13 +3190,13 @@ def _build_xml_system_instruction(session_category: str) -> str:
         "work on discipline" -> "adhere to structured daily routines and behavioral scheduling"
         "reduce academic pressure" -> "implement cognitive reframing of academic stressors"
         "engage in sports activity, engage in physical activity" -> consolidate into "participate in structured physical activity (sports)"
+      STRICT TASK SPECIFICITY: All assigned tasks must be active, concrete, behaviorally specific coping strategies or protocol adherence. Never assign vague, general outcome goals (e.g., 'manage pressure', 'reduce academic stress', 'feel better', 'cope with anxiety') as homework tasks. If the therapist suggests a general goal, translate it to a concrete, behaviorally defined action, or omit it from the homework list if no behavior was specified. Ensure that tasks scheduled for the next session (e.g. introducing cognitive reframing in the next session) are NOT listed as current between-session homework tasks.
       DURATION LOGIC: If a time commitment/duration is stated (e.g. "20-25 minutes daily"), associate it ONLY with the specific activity the therapist assigned it for (e.g. physical activity). Do NOT apply that duration across the entire task list or combine it with untimed tasks like sleep hygiene or daily routines. Rephrase to clearly isolate the duration to that single task.
       CRITICAL: Only include tasks EXPLICITLY mentioned by the therapist. Never add generic tasks
       like "practice breathing" unless the therapist said so. If none → "None documented."
       Reproduce exact durations, frequencies, or specifics as given. Do NOT invent or alter any number.
     </between_session_tasks>
-    <skills_to_practise>List only the specific names of therapeutic skills/exercises assigned for home practice.
-      Do not write full descriptive paragraphs. If none → return empty list [].</skills_to_practise>
+    <skills_to_practise>Identify and extract the proper names of any structured therapeutic skills, protocols, behavior schedules, or exercises assigned or practiced in the session (e.g., 'Sleep Hygiene Protocol', 'Structured Physical Activity Schedule', 'Daily Routine Schedule', 'Thought Monitoring Log', 'Cognitive Reframing'). Return them as a JSON list of strings. Do not leave this list empty if structured techniques were recommended or assigned. If none → return empty list [].</skills_to_practise>
     <next_session_focus>If therapist explicitly discussed or stated it in dictation or follow-up answers,
       capture it. If genuinely not discussed, write exactly "None documented." Do not hallucinate next session plans.</next_session_focus>
     <referrals>Apply R1 fallback if not mentioned.</referrals>
@@ -3189,6 +3206,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
   <rule id="R11" name="CLINICAL_VOCABULARY">
     Use third person throughout. Never "I", "you", or "we".
     PRONOUN CONSISTENCY RULE: Use gender-neutral third-person pronouns (they/them/their) throughout ALL fields of the note unless the therapist explicitly stated the client's gender (e.g., using "he", "she", "him", "her") in the dictation or follow-up answers. Never assume gender. If the therapist uses a gendered pronoun, maintain that gendered pronoun (e.g. he/him/his) consistently across ALL fields of the entire note.
+    PROSE CONCORDANCE & NON-REDUNDANCY: Ensure narrative paragraphs are concise and internally non-redundant. Do NOT repeat the same demographic, context, or status information (e.g., client's school, college name, job title, or year of study) multiple times within a single paragraph or section (e.g. avoid stating that the client is a first-year student at the beginning and repeating it at the end of the same paragraph).
     Every JSON field value must be a complete clinical sentence, not a tag or fragment.
     Do not use vague qualifiers: "some", "various", "certain", "a number of" unless the therapist used those exact words.
     
@@ -3624,6 +3642,7 @@ def _build_validation_system_instruction(session_category: str) -> str:
     <mse_field name="thought_content">
       COGNITIVE CONTENT ONLY — specific ideas, beliefs, mental statements client verbalized.
       - Include ONLY: hopelessness statements, worthlessness beliefs, guilt cognitions, ruminative thought patterns, intrusive thoughts, catastrophizing beliefs, perfectionistic rules, or self-blame cognitions (e.g. "verbalized fear of disappointing parents", "expressed belief that academic performance defines self-worth").
+      - ACTIVE EXTRACTION MANDATE: Proactively extract and identify cognitive distortions, perfectionistic rules, or catastrophizing patterns mentioned anywhere in the therapist's inputs (including clinical understanding/formulation answers or dictations). Frame these cognitively as specific voiced ideas or beliefs of the client (e.g. 'Client expressed ruminative thoughts regarding...', 'Client verbalized perfectionistic rules about...').
       - CRITICAL RULE: DO NOT list or repeat suicidal ideation status, self-harm, or homicidal intent denial statements here. Risk and safety statements are documented exclusively in the dedicated Risk Assessment section. Focus purely on general cognitive content.
       - HARD PROHIBITION: Do NOT write feelings or emotions (e.g. "feeling defeated", "feeling demotivated" are feelings, do not put them here).
       - Absent: write exactly "No specific thought content reported in this session."
@@ -3646,9 +3665,10 @@ def _build_validation_system_instruction(session_category: str) -> str:
       Write in clinical third-person declarative prose. Do not use instructional or prescriptive phrasing.
       Format: "Client was assigned to [task] and to [task]."
       Only include tasks explicitly mentioned. If none, write "None documented."
+      STRICT TASK SPECIFICITY: All assigned tasks must be active, concrete, behaviorally specific coping strategies or protocol adherence. Never assign vague, general outcome goals (e.g., 'manage pressure', 'reduce academic stress', 'feel better', 'cope with anxiety') as homework tasks. If the therapist suggests a general goal, translate it to a concrete, behaviorally defined action, or omit it from the homework list if no behavior was specified. Ensure that tasks scheduled for the next session (e.g. introducing cognitive reframing in the next session) are NOT listed as current between-session homework tasks.
       DURATION LOGIC: If a time commitment/duration is stated (e.g. "25 minutes daily"), associate it ONLY with the specific activity the therapist assigned it for (e.g. physical activity). Do NOT apply that duration across the entire task list or combine it with untimed tasks like sleep hygiene or daily routines. Rephrase to clearly isolate the duration to that single task.
     </between_session_tasks>
-    <skills_to_practise>List the specific names of therapeutic skills, exercises, or behavioral protocols assigned/practiced (e.g., 'Sleep Hygiene Protocol', 'Structured Physical Activity Schedule', 'Cognitive Reframing'). If none, return empty list [].</skills_to_practise>
+    <skills_to_practise>Identify and extract the proper names of any structured therapeutic skills, protocols, behavior schedules, or exercises assigned or practiced in the session (e.g., 'Sleep Hygiene Protocol', 'Structured Physical Activity Schedule', 'Daily Routine Schedule', 'Thought Monitoring Log', 'Cognitive Reframing'). Return them as a JSON list of strings. Do not leave this list empty if structured techniques were recommended or assigned. If none → return empty list [].</skills_to_practise>
     <next_session_focus>Capture next session focus if therapist mentioned it. If not, write exactly "None documented."</next_session_focus>
     <next_appointment>Exact date/time if mentioned. Otherwise: "Not scheduled — therapist to confirm with client."</next_appointment>
   </rule>

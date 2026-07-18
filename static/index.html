@@ -3852,6 +3852,30 @@
             }
         };
 
+        // Prior Session EMR Block Demos for loopback verification
+        window.DEMO_PRIOR_SESSION_DATA = {
+            "progress_1": {
+                "plan": "BETWEEN-SESSION TASKS:\n- Participate in structured physical activity (sports) for 20-25 minutes daily.\n- Adhere to structured daily routines and behavioral scheduling.\n- Implement sleep hygiene practices (no screens 30 mins before sleep).\n\nSKILLS TO PRACTISE:\n- Structured Physical Activity Schedule, Structured Daily Routines, Sleep Hygiene Protocol",
+                "mse": "CHIEF CONCERN: Significant academic pressure, anxiety, and sleep initiation issues starting 3 months ago.\nMSE thought content showed challenged academic self-concept. Suicidal Ideation: Absent. Self-Harm: Absent. Risk Level: Low."
+            },
+            "progress_2": {
+                "plan": "BETWEEN-SESSION TASKS:\n- Practice Progressive Muscle Relaxation (PMR) twice daily.\n- Set a designated 'worry-time' limit of 15 minutes in the evening to contain thesis-related ruminations.\n\nSKILLS TO PRACTISE:\n- Progressive Muscle Relaxation, Worry-Time Boundary Protocol",
+                "mse": "CHIEF CONCERN: Pervasive worry, muscle tension, and somatic anxiety about thesis progress.\nMSE affect was highly anxious/overwhelmed. Speech rapid. Thought content dominated by thesis failure catastrophizing. Risk Level: Low."
+            },
+            "progress_3": {
+                "plan": "BETWEEN-SESSION TASKS:\n- Take a 15-minute walk daily in the morning.\n- Send a text message to at least one close friend or family member daily to rebuild social contact.\n\nSKILLS TO PRACTISE:\n- Behavioral Activation Schedule, Social Reconnection Steps",
+                "mse": "CHIEF CONCERN: Persistent low mood, severe burnout, fatigue, and anhedonia for 5 weeks.\nMSE psychomotor speed was slowed with flat affect and low energy. Thought content showed passive feelings of worthlessness. Risk Level: Low."
+            },
+            "progress_4": {
+                "plan": "BETWEEN-SESSION TASKS:\n- Complete graded exposure task of asking at least one question during the studio tutorial session.\n- Document anxiety levels before and after the exposure.\n\nSKILLS TO PRACTISE:\n- Graded Exposure Protocol, Cognitive Distortion Tracking",
+                "mse": "CHIEF CONCERN: Severe anxiety in social and public presentation contexts.\nMSE posture closed, avoided direct eye contact, speech soft/hesitant. Preoccupied with fears of negative peer evaluation. Risk Level: Low."
+            },
+            "progress_5": {
+                "plan": "BETWEEN-SESSION TASKS:\n- Practice slow diaphragmatic breathing when experiencing chest tightness or physiological arousal.\n- Keep caffeine intake below 2 cups daily.\n\nSKILLS TO PRACTISE:\n- Diaphragmatic Breathing Practice, Caffeine Reduction Protocol",
+                "mse": "CHIEF CONCERN: Recurrent unexpected panic attacks with chest tightness, rapid heart rate, and anticipatory lab panic.\nMSE hypervigilant, scanning room. Preoccupied with physical safety concerns. Risk Level: Low."
+            }
+        };
+
         window.loadSelectedDemo = function() {
             const selector = document.getElementById('demoCaseSelector');
             if (!selector || !selector.value) {
@@ -3865,6 +3889,29 @@
             const scribbleFilename = `demo_${category}_${num}_scribble.png`;
 
             state.currentDemoId = val; // Store active demo key
+
+            // Auto-fill prior session inputs for loopback context if progress session
+            const priorPlanInput = document.getElementById('priorPlanInput');
+            const priorMseInput = document.getElementById('priorMseInput');
+            if (priorPlanInput && priorMseInput) {
+                if (category === 'progress' && DEMO_PRIOR_SESSION_DATA[val]) {
+                    priorPlanInput.value = DEMO_PRIOR_SESSION_DATA[val].plan;
+                    priorMseInput.value = DEMO_PRIOR_SESSION_DATA[val].mse;
+                    
+                    // Force expand the prior session details container so the user sees it populated
+                    const priorSessionContainer = document.getElementById('priorSessionContainer');
+                    if (priorSessionContainer) {
+                        priorSessionContainer.open = true;
+                    }
+                } else {
+                    priorPlanInput.value = "";
+                    priorMseInput.value = "";
+                    const priorSessionContainer = document.getElementById('priorSessionContainer');
+                    if (priorSessionContainer) {
+                        priorSessionContainer.open = false;
+                    }
+                }
+            }
 
             loadSampleData(category, audioFilename, scribbleFilename);
         };

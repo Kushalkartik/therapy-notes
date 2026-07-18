@@ -985,6 +985,29 @@ class ClientPresentationSchema(BaseModel):
             return "Insight and judgement not assessed in this session."
         return v_clean
 
+    @field_validator("thought_content")
+    @classmethod
+    def validate_thought_content(cls, v: str) -> str:
+        v_clean = v.strip()
+        lower_v = v_clean.lower()
+        
+        NOT_DOCUMENTED_PHRASES = ("no specific thought content", "not documented", "not assessed", "not reported", "not observed", "none documented", "n/a")
+        if any(phrase in lower_v for phrase in NOT_DOCUMENTED_PHRASES) and not any(k in lower_v for k in ("worry", "fear", "anxiety", "distortion", "belief", "rule", "perfectionism")):
+            return "No specific thought distortions explicitly verbalized in this session."
+
+        sentences = re.split(r'(?<=[.!?])\s+', v_clean)
+        clean_sentences = []
+        risk_keywords = ("suicid", "self-harm", "harm to others", "homicid", "hi/si", "si/hi", "self harm")
+        for sentence in sentences:
+            s_lower = sentence.lower()
+            if not any(kw in s_lower for kw in risk_keywords):
+                clean_sentences.append(sentence)
+
+        if not clean_sentences:
+            return "No specific thought distortions explicitly verbalized in this session."
+        
+        return " ".join(clean_sentences)
+
     @field_validator("significant_themes", mode="before")
     @classmethod
     def validate_significant_themes(cls, v):
@@ -1011,6 +1034,11 @@ class RiskAssessmentSchema(BaseModel):
 
     @model_validator(mode="after")
     def synthesize_professional_risk_prose(self) -> 'RiskAssessmentSchema':
+        # Force N/A lethality if suicidal ideation is absent
+        si_status = (self.suicidal_ideation_status or "").strip().lower()
+        if not si_status or si_status in ("absent", "none", "not reported", "not documented", "no suicidal ideation", "none reported"):
+            self.lethality_assessment = "N/A — no active suicidal ideation reported"
+
         # Clean reasoning
         reasoning_clean = (self.clinical_reasoning or "").strip()
         reasoning_lower = reasoning_clean.lower()
@@ -1949,8 +1977,6 @@ def compile_emr_note(note: ClinicalNoteSchema) -> str:
 
         # ASSESSMENT Heading
         assessment_lines = ["ASSESSMENT:"]
-        if a.clinical_formulation.strip():
-            assessment_lines.append(f"- CLINICAL FORMULATION SUMMARY: {_clean(a.clinical_formulation)}")
         if a.working_diagnosis.strip():
             assessment_lines.append(f"- WORKING DIAGNOSIS: {_clean(a.working_diagnosis)}")
         lines.append("\n".join(assessment_lines))
@@ -3026,8 +3052,11 @@ def _build_xml_system_instruction(session_category: str) -> str:
       Absent: write exactly "Thought process not assessed in this session."
     </mse_field>
     <mse_field name="thought_content">
-      COGNITIVE CONTENT ONLY - specific ideas, beliefs, mental statements, obsessions, suicidal thoughts, ruminations.
-      Absent: write exactly "No specific thought content reported in this session."
+      COGNITIVE CONTENT ONLY — specific ideas, beliefs, mental statements client verbalized.
+      - Include ONLY: hopelessness statements, worthlessness beliefs, guilt cognitions, ruminative thought patterns, intrusive thoughts, catastrophizing beliefs, perfectionistic rules, or self-blame cognitions (e.g. "verbalized fear of disappointing parents", "expressed belief that academic performance defines self-worth").
+      - CRITICAL RULE: DO NOT list or repeat suicidal ideation status, self-harm, or homicidal intent denial statements here. Risk and safety statements are documented exclusively in the dedicated Risk Assessment section. Focus purely on general cognitive content.
+      - HARD PROHIBITION: Do NOT write feelings or emotions (e.g. "feeling defeated", "feeling demotivated" are feelings, do not put them here).
+      - Absent: write exactly "No specific thought content reported in this session."
     </mse_field>
     <mse_field name="perceptions">
       PERCEPTUAL ABNORMALITIES.
@@ -3144,7 +3173,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
         "work on discipline" -> "adhere to structured daily routines and behavioral scheduling"
         "reduce academic pressure" -> "implement cognitive reframing of academic stressors"
         "engage in sports activity, engage in physical activity" -> consolidate into "participate in structured physical activity (sports)"
-      DURATION LOGIC: If a time commitment/duration is stated (e.g. "20-25 minutes daily"), associate it ONLY with logical, timed activities (such as physical activity, meditation, or breathing exercises). Do NOT associate it with overall states or untimed tasks like daily routines or sleep hygiene (e.g. do not write "adhere to routines for 20-25 minutes").
+      DURATION LOGIC: If a time commitment/duration is stated (e.g. "20-25 minutes daily"), associate it ONLY with the specific activity the therapist assigned it for (e.g. physical activity). Do NOT apply that duration across the entire task list or combine it with untimed tasks like sleep hygiene or daily routines. Rephrase to clearly isolate the duration to that single task.
       CRITICAL: Only include tasks EXPLICITLY mentioned by the therapist. Never add generic tasks
       like "practice breathing" unless the therapist said so. If none → "None documented."
       Reproduce exact durations, frequencies, or specifics as given. Do NOT invent or alter any number.
@@ -3158,8 +3187,8 @@ def _build_xml_system_instruction(session_category: str) -> str:
   </rule>
 
   <rule id="R11" name="CLINICAL_VOCABULARY">
-    Translate all conversational spoken language to formal psychiatric/psychological EMR terminology.
     Use third person throughout. Never "I", "you", or "we".
+    PRONOUN CONSISTENCY RULE: Use gender-neutral third-person pronouns (they/them/their) throughout ALL fields of the note unless the therapist explicitly stated the client's gender (e.g., using "he", "she", "him", "her") in the dictation or follow-up answers. Never assume gender. If the therapist uses a gendered pronoun, maintain that gendered pronoun (e.g. he/him/his) consistently across ALL fields of the entire note.
     Every JSON field value must be a complete clinical sentence, not a tag or fragment.
     Do not use vague qualifiers: "some", "various", "certain", "a number of" unless the therapist used those exact words.
     
@@ -3272,15 +3301,16 @@ def _build_xml_system_instruction(session_category: str) -> str:
   </field>
 
   <field name="social_developmental_history">
-    REQUIRED NARRATIVE: Write a detailed paragraph covering ALL of the following that were mentioned:
-    — Family structure and childhood environment (birth order, family dynamics, parenting style)
-    — Socioeconomic background
-    — Schooling history (academic performance, transitions, peer relationships)
-    — Social functioning in adolescence vs. current (withdrawal, isolation, friendships)
-    — Current living situation (hostel, home, shared accommodation)
-    — Occupational or academic status (including specific university/college name, current year/semester of study, and engineering branch/major if mentioned)
-    — Significant life events or transitions (moving cities, relationship changes, losses)
-    — Cultural or religious context if relevant
+    REQUIRED NARRATIVE: Write a detailed paragraph covering background context and developmental history only.
+    - STRICT PROHIBITION: Do NOT document the client's current illness, active symptoms, symptom onset timeline, precipitating triggers, progressive course of anxiety, or help-seeking narrative here. Those belong exclusively in the HPI narrative.
+    - Focus ONLY on:
+      — Family structure and childhood environment (birth order, family dynamics, parenting style)
+      — Socioeconomic background
+      — Schooling history (academic performance, transitions, peer relationships in school)
+      — General social functioning history (withdrawal, isolation, friendships)
+      — Current living situation (hostel, home, shared accommodation)
+      — Occupational or academic status (specific university/college name, current year/semester of study)
+      — Significant life events or transitions (moving cities, relationship changes)
     If NOT mentioned: "Not documented"
     EXAMPLE of required detail level: "Client is the only child of a middle-class family from Delhi, where strong academic expectations from both parents were a consistent feature of the home environment throughout childhood and school years. Client reports having been socially active and maintaining a stable peer network during school, performing adequately academically under this pressure. Following admission to study engineering at IIT Roorkee, where client is currently in their first year (second semester), client reports a significant decline in social functioning, describing hostel life as isolating and reporting difficulty forming peer connections. Client is currently residing in the institute hostel."
   </field>
@@ -3316,6 +3346,7 @@ def _build_xml_system_instruction(session_category: str) -> str:
 <four_ps_formulation_rules>
   Carlat 4Ps Case Formulation. Document ONLY what is explicitly stated. Do NOT invent.
   <field name="predisposing_factors">Long-term vulnerabilities before this episode (family history, trauma, personality, development).
+    - STRICT PROHIBITION: Do NOT invent a personal history of childhood anxiety or other psychiatric symptoms for the client unless the therapist explicitly stated it occurred in the client's past. A family history of anxiety (e.g. maternal anxiety) must be documented as family history only; do not assume or state that the client themselves had clinical anxiety during childhood.
     Default if none mentioned: "No historical predisposing factors reported in this session."
   </field>
   <field name="precipitating_factors">Specific event(s) or stressor(s) that triggered the current episode. Include timeframe.
@@ -3592,8 +3623,10 @@ def _build_validation_system_instruction(session_category: str) -> str:
     </mse_field>
     <mse_field name="thought_content">
       COGNITIVE CONTENT ONLY — specific ideas, beliefs, mental statements client verbalized.
-      HARD PROHIBITION: Do NOT write feelings or emotions (e.g. "feeling defeated", "feeling demotivated" are feelings, do not put them here).
-      Absent: write exactly "No specific thought content reported in this session."
+      - Include ONLY: hopelessness statements, worthlessness beliefs, guilt cognitions, ruminative thought patterns, intrusive thoughts, catastrophizing beliefs, perfectionistic rules, or self-blame cognitions (e.g. "verbalized fear of disappointing parents", "expressed belief that academic performance defines self-worth").
+      - CRITICAL RULE: DO NOT list or repeat suicidal ideation status, self-harm, or homicidal intent denial statements here. Risk and safety statements are documented exclusively in the dedicated Risk Assessment section. Focus purely on general cognitive content.
+      - HARD PROHIBITION: Do NOT write feelings or emotions (e.g. "feeling defeated", "feeling demotivated" are feelings, do not put them here).
+      - Absent: write exactly "No specific thought content reported in this session."
     </mse_field>
   </rule>
 
@@ -3613,6 +3646,7 @@ def _build_validation_system_instruction(session_category: str) -> str:
       Write in clinical third-person declarative prose. Do not use instructional or prescriptive phrasing.
       Format: "Client was assigned to [task] and to [task]."
       Only include tasks explicitly mentioned. If none, write "None documented."
+      DURATION LOGIC: If a time commitment/duration is stated (e.g. "25 minutes daily"), associate it ONLY with the specific activity the therapist assigned it for (e.g. physical activity). Do NOT apply that duration across the entire task list or combine it with untimed tasks like sleep hygiene or daily routines. Rephrase to clearly isolate the duration to that single task.
     </between_session_tasks>
     <skills_to_practise>List the specific names of therapeutic skills, exercises, or behavioral protocols assigned/practiced (e.g., 'Sleep Hygiene Protocol', 'Structured Physical Activity Schedule', 'Cognitive Reframing'). If none, return empty list [].</skills_to_practise>
     <next_session_focus>Capture next session focus if therapist mentioned it. If not, write exactly "None documented."</next_session_focus>

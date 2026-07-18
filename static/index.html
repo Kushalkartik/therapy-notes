@@ -933,16 +933,36 @@
                         <div class="upload-subtext">Supported: MP3, WAV, M4A, OGG, WEBM (Max 50MB)</div>
                         <div id="audioFileInfo" class="hidden"></div>
                     </div>
-                    <div style="text-align: center; margin-top: 10px; margin-bottom: 5px; display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                        <button type="button" id="loadSampleProgressBtn" onclick="loadSampleData('progress')"
-                            style="background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: 'Inter', sans-serif;">
-                            💡 Try Progress Demo
-                        </button>
-                        <span style="color: #cbd5e1; font-size: 12px;">|</span>
-                        <button type="button" id="loadSampleIntakeBtn" onclick="loadSampleData('intake')"
-                            style="background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: 'Inter', sans-serif;">
-                            💡 Try Intake Demo
-                        </button>
+                    <!-- Demo Case Studies Selector -->
+                    <div style="margin-top: 15px; border-top: 1px dashed var(--border-color); padding-top: 15px; text-align: left;">
+                        <label class="section-title" style="display: flex; align-items: center; gap: 0.5rem; font-size: 12px; margin-bottom: 8px;">
+                            💡 Select Clinical Demo Case Study
+                        </label>
+                        <div style="display: flex; gap: 8px;">
+                            <select id="demoCaseSelector" class="section-input" style="flex: 1; font-size: 12px; height: 36px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border-color);" onchange="updateDemoDescription()">
+                                <option value="">-- Choose a pre-loaded clinical case --</option>
+                                <optgroup label="Intake Sessions (5)">
+                                    <option value="intake_1">Intake 1: Kushal (Academic anxiety & perfectionism)</option>
+                                    <option value="intake_2">Intake 2: Priya (Somatic GAD & thesis worry)</option>
+                                    <option value="intake_3">Intake 3: Rohit (MDD, burnout & fatigue)</option>
+                                    <option value="intake_4">Intake 4: Ananya (Social anxiety & presentation phobia)</option>
+                                    <option value="intake_5">Intake 5: Dev (PhD panic disorder & hypervigilance)</option>
+                                </optgroup>
+                                <optgroup label="Follow-up Sessions (5)">
+                                    <option value="progress_1">Follow-up 1: Kushal (Routine review & CBT thoughts)</option>
+                                    <option value="progress_2">Follow-up 2: Priya (thesis worry limits, PMR practice)</option>
+                                    <option value="progress_3">Follow-up 3: Rohit (behavioral activation walks progress)</option>
+                                    <option value="progress_4">Follow-up 4: Ananya (graded exposure exposure task review)</option>
+                                    <option value="progress_5">Follow-up 5: Dev (hyperventilation interoceptive exposure review)</option>
+                                </optgroup>
+                            </select>
+                            <button type="button" id="loadDemoBtn" class="btn" style="background-color: #2563eb; color: white; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; min-height: unset; height: 36px; line-height: 36px;" onclick="loadSelectedDemo()">
+                                Load Demo
+                            </button>
+                        </div>
+                        <div id="demoDescriptionText" style="font-size: 11px; color: var(--text-secondary); margin-top: 6px; font-style: italic;">
+                            Select a case and click "Load Demo" to simulate live recording & scribble pad inputs.
+                        </div>
                     </div>
                     <input type="file" id="audioFileInput" class="hidden" accept=".mp3,.wav,.m4a,.ogg,.webm,.aac,.flac">
 
@@ -1906,29 +1926,93 @@
 
         // Demo Autofill Listener
         document.getElementById('btnDemoAutofill').addEventListener('click', () => {
-            const isIntake = sessionCategoryInput.value === 'intake';
+            const demoId = state.currentDemoId || 'intake_1';
             let answers = [];
-            if (isIntake) {
-                answers = [
-                    // Historical answers (Questions 1 to 5)
+
+            const answersMap = {
+                "intake_1": [
                     "No, the client did not mention any history of past therapy, hospitalization, or mental health medication.",
                     "No physical health conditions or medical history relevant to the current academic stressors.",
                     "No known family history of mental health conditions.",
                     "First-year student adjusting to university. He has set high self-expectations and feels pressured by peer performance.",
                     "No substance use reported.",
-                    // MSE answers (Questions 6 to 7)
                     "The client's thinking is logical and goal-directed, but he possesses extremely high self-expectations and exhibits fair insight, recognizing his stress but attributing it strictly to academic grades.",
                     "No hallucinations, unusual sensory experiences, or other perceptual disturbances reported."
-                ];
-            } else {
-                answers = [
-                    "The client was dressed in casual clothes, looked neat and well-groomed, but was fidgeting with her fingers throughout the session. Her speech was a bit rapid and her voice was shaky whenever she talked about the upcoming exams, but otherwise her volume and flow were normal.",
-                    "She was very cooperative and receptive to the CBT thought records we went over, and she actively participated in identifying her automatic thoughts. She did seem a little overwhelmed but was willing to try the behavioral sleep homework.",
-                    "Compared to last month, she actually reported fewer panic episodes overall. But there's a temporary spike in her general anxiety right now specifically because of the exam pressure.",
-                    "The primary driver is severe academic pressure, mixed with some perfectionist tendencies and a fear of failing her family's expectations. This is triggering her worry cycles and directly disrupting her sleep patterns.",
-                    "In the next session, we will review her sleep logs, check on the homework, and continue cognitive restructuring for exam-related anxiety. No referrals are needed at this stage."
-                ];
-            }
+                ],
+                "intake_2": [
+                    "No, Priya has never attended therapy or taken psychiatric medication.",
+                    "She is in good health and has no chronic medical history or surgical procedures.",
+                    "No family history of mental illness; her parents have no history of anxiety or mood issues.",
+                    "Priya grew up in Mumbai, did well academically, but currently feels lonely in the postgraduate hostel.",
+                    "Priya denies any substance use, including alcohol and tobacco.",
+                    "Her speech was rapid and she was restless, but thinking was goal-directed and insight was fair.",
+                    "She denies any hallucinations or other sensory distortions."
+                ],
+                "intake_3": [
+                    "No prior counseling, therapy, or anti-depressants reported.",
+                    "No medical conditions or physical health issues.",
+                    "No family history of depressive disorders.",
+                    "Grew up in Bangalore, currently experiencing software startup burnout, isolates from social circle.",
+                    "No substance use reported.",
+                    "Rohit presented with slowed psychomotor speed, flat affect, linear thoughts, and fair insight.",
+                    "No perceptual abnormalities or sensory disturbances."
+                ],
+                "intake_4": [
+                    "No prior mental health support or treatment.",
+                    "No medical history or physical issues.",
+                    "No family history of social phobia.",
+                    "Ananya is a first-year architecture student, struggles to speak in front of peers, isolates.",
+                    "No substance use.",
+                    "Closed posture, soft speech, linear thought process, good insight.",
+                    "No perceptual disturbances."
+                ],
+                "intake_5": [
+                    "No prior psychiatric care or diagnoses.",
+                    "Cardiovascular check (ECG) was normal; no other medical conditions.",
+                    "No family history of panic attacks.",
+                    "PhD scholar, works long hours in the lab, has a supportive partner.",
+                    "No substance use other than high caffeine intake (4-5 cups daily).",
+                    "Hypervigilant but oriented, fair insight into physiological panic triggers.",
+                    "No sensory or perceptual abnormalities."
+                ],
+                "progress_1": [
+                    "Client was dressed neatly in casuals, appeared cooperative but had minor leg tapping. Speech was normal.",
+                    "He was highly cooperative and receptive to challenging his perfectionistic automatic thoughts.",
+                    "Sleep latency is still high but he reports slight routine improvements.",
+                    "Distress is driven by academic performance anxiety and rigid perfectionistic self-demands.",
+                    "We will establish a structured study schedule and continue CBT restructuring."
+                ],
+                "progress_2": [
+                    "Priya was dressed casually, neat, cooperative but fidgeted slightly. Speech was normal.",
+                    "Highly cooperative, practiced PMR exercises and established thesis worry-time limits.",
+                    "Practicing PMR has reduced her somatic muscle tension slightly.",
+                    "Catastrophizing about her thesis and future job search maintains her general worry cycles.",
+                    "We will focus on scheduling exposure tasks for job applications next week."
+                ],
+                "progress_3": [
+                    "Rohit was well-groomed, cooperative, showing slightly improved psychomotor speed.",
+                    "Cooperative and active in discussing walk logs.",
+                    "Energy levels are slightly higher, walks completed.",
+                    "Persistent low self-worth and startup burnout maintain his depressed state.",
+                    "Next session will focus on expanding behavioral activation to small team interactions."
+                ],
+                "progress_4": [
+                    "Ananya was soft-spoken but showed improved eye contact during review.",
+                    "Highly cooperative and proud of completing the tutorial question exposure.",
+                    "Reduced distress during tutorial presentation, positive progress.",
+                    "Fear of negative evaluation by peers maintains avoidance behaviors.",
+                    "We will practice peer conversation exposures next week."
+                ],
+                "progress_5": [
+                    "Dev was oriented, calm, and breathing normally during session.",
+                    "Cooperated fully during the in-session hyperventilation exercise.",
+                    "No lab panic attacks since starting diaphragmatic breathing homework.",
+                    "Hypervigilance to body signals remains the primary maintainer of panic cycles.",
+                    "Next focus is practicing interoceptive exposures in the lab environment."
+                ]
+            };
+
+            answers = answersMap[demoId] || answersMap["intake_1"];
             
             answers.forEach((ans, idx) => {
                 const textarea = document.getElementById(`q_answer_${idx}`);
@@ -3737,27 +3821,88 @@
             document.getElementById('pwaHelpModal').style.display = 'none';
         }
 
-        function loadSampleData(category = 'progress') {
+        // Demo Case Studies configuration and helpers
+        window.DEMO_DESCRIPTIONS = {
+            "intake_1": "Intake 1 (Kushal): IIT Roorkee engineering student, adjusting to academic stress, sleep difficulties, perfectionist self-expectations.",
+            "intake_2": "Intake 2 (Priya): Mumbai postgraduate, chronic somatic GAD (muscle tension, rapid speech), thesis anxiety.",
+            "intake_3": "Intake 3 (Rohit): 26yo software engineer, startup burnout, severe fatigue, social withdrawal, passive worthlessness.",
+            "intake_4": "Intake 4 (Ananya): 19yo architecture student, severe social anxiety during presentations, closed posture.",
+            "intake_5": "Intake 5 (Dev): 28yo PhD research scholar, high caffeine intake, chest tightness, unexpected lab panic attacks.",
+            "progress_1": "Follow-up 1 (Kushal): Reviewing sleep hygiene homework, schedule compliance, and cognitive perfectionist thoughts.",
+            "progress_2": "Follow-up 2 (Priya): PMR practice review (decreased shoulder tension), worry-time boundaries, thesis anxiety tracking.",
+            "progress_3": "Follow-up 3 (Rohit): Behavioral activation review (completed daily walks & social text), slight improvement in energy.",
+            "progress_4": "Follow-up 4 (Ananya): Graded exposure review (asked question in tutorial), planning next conversation exposure tier.",
+            "progress_5": "Follow-up 5 (Dev): Diaphragmatic breathing review during mild panic, hyperventilation interoceptive exposure practice."
+        };
+
+        window.updateDemoDescription = function() {
+            const selector = document.getElementById('demoCaseSelector');
+            const descText = document.getElementById('demoDescriptionText');
+            if (selector && descText) {
+                const val = selector.value;
+                if (val && DEMO_DESCRIPTIONS[val]) {
+                    descText.innerText = DEMO_DESCRIPTIONS[val];
+                    descText.style.color = "var(--accent-color)";
+                    descText.style.fontWeight = "600";
+                } else {
+                    descText.innerText = "Select a case and click \"Load Demo\" to simulate live recording & scribble pad inputs.";
+                    descText.style.color = "var(--text-secondary)";
+                    descText.style.fontWeight = "normal";
+                }
+            }
+        };
+
+        window.loadSelectedDemo = function() {
+            const selector = document.getElementById('demoCaseSelector');
+            if (!selector || !selector.value) {
+                alert("Please select a case study first!");
+                return;
+            }
+            const val = selector.value;
+            const category = val.startsWith('intake') ? 'intake' : 'progress';
+            const num = val.split('_')[1];
+            const audioFilename = `demo_${category}_${num}.wav`;
+            const scribbleFilename = `demo_${category}_${num}_scribble.png`;
+
+            state.currentDemoId = val; // Store active demo key
+
+            loadSampleData(category, audioFilename, scribbleFilename);
+        };
+
+        function loadSampleData(category = 'progress', audioFilename = 'demo_mode_audio.wav', scribbleFilename = 'demo_mode_scribble.png') {
             const dummyAudio = new Blob(["silent sample"], { type: 'audio/wav' });
-            state.audioFile = new File([dummyAudio], "demo_mode_audio.wav", { type: 'audio/wav' });
+            state.audioFile = new File([dummyAudio], audioFilename, { type: 'audio/wav' });
             state.audioBlob = null;
 
             const dummyScribble = new Blob(["silent image"], { type: 'image/png' });
-            state.scribbleFile = new File([dummyScribble], "demo_mode_scribble.png", { type: 'image/png' });
+            state.scribbleFile = new File([dummyScribble], scribbleFilename, { type: 'image/png' });
 
-            audioFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Audio Dictation (${category === 'intake' ? '42s' : '28s'})</span>`;
-            audioFileInfo.classList.remove('hidden');
+            const audioFileInfo = document.getElementById('audioFileInfo');
+            const scribbleFileInfo = document.getElementById('scribbleFileInfo');
 
-            scribbleFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Sample Scribble Pad Notes</span>`;
-            scribbleFileInfo.classList.remove('hidden');
+            if (audioFileInfo) {
+                audioFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Demo Audio Dictation (${category === 'intake' ? '42s' : '28s'})</span>`;
+                audioFileInfo.classList.remove('hidden');
+            }
 
-            sessionCategoryInput.value = category;
+            if (scribbleFileInfo) {
+                scribbleFileInfo.innerHTML = `<span class="file-info" style="background-color: #f0fdf4; border-color: #86efac; color: var(--success-color); font-family: 'Inter', sans-serif; font-size: 12px;">✓ Loaded: Demo Scribble Pad Notes</span>`;
+                scribbleFileInfo.classList.remove('hidden');
+            }
+
+            if (sessionCategoryInput) {
+                sessionCategoryInput.value = category;
+                // If it's follow-up session, trigger prior session loopback container toggle
+                if (typeof window.togglePriorSessionInputs === 'function') {
+                    window.togglePriorSessionInputs();
+                }
+            }
             updateGenerateButton();
 
             // Notify user with a toast
             const toast = document.createElement('div');
             toast.style.cssText = "position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 12px 24px; border-radius: 30px; font-size: 13px; font-weight: 600; z-index: 100000; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3); transition: opacity 0.3s; font-family: 'Inter', sans-serif;";
-            toast.innerText = `💡 ${category.charAt(0).toUpperCase() + category.slice(1)} session demo loaded! Click 'Generate Note' below.`;
+            toast.innerText = `💡 ${category.charAt(0).toUpperCase() + category.slice(1)} case demo loaded! Click 'Generate Note' below.`;
             document.body.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = '0';

@@ -800,6 +800,47 @@
             color: #475569;
             border: 1px solid #cbd5e1;
         }
+
+        /* Details & Summary Accordion Styles */
+        details.input-section {
+            background: rgba(37, 99, 235, 0.03);
+            border: 1px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-top: 1rem;
+            margin-bottom: 1.5rem;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        details.input-section[open] {
+            border-color: #2563eb;
+            background: rgba(37, 99, 235, 0.05);
+            box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.05);
+        }
+        details.input-section summary {
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text-primary);
+            outline: none;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+        }
+        details.input-section summary::-webkit-details-marker {
+            display: none;
+        }
+        details.input-section summary::after {
+            content: '▼';
+            font-size: 10px;
+            color: var(--text-secondary);
+            transition: transform 0.2s ease;
+        }
+        details.input-section[open] summary::after {
+            transform: rotate(180deg);
+            color: #2563eb;
+        }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
@@ -863,11 +904,11 @@
                 </div>
 
                 <!-- Prior Session Context Section (Loopback) -->
-                <div class="input-section" id="priorSessionContainer" style="display: block; margin-top: 1rem; margin-bottom: 1.5rem; background: rgba(37, 99, 235, 0.03); border: 1px dashed var(--border-color); border-radius: 8px; padding: 1rem;">
-                    <div style="font-weight: 600; font-size: 13px; color: var(--text-primary); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
-                        🔄 Prior Session EMR Blocks (Optional loopback context)
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <details class="input-section" id="priorSessionContainer" style="display: block;">
+                    <summary>
+                        <span>🔄 Prior Session EMR Blocks (Optional loopback context)</span>
+                    </summary>
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.75rem;">
                         <div>
                             <label class="section-title" style="font-size: 11px; margin-bottom: 0.25rem; font-weight: 500; display: inline-block;">Prior Session Plan &amp; Interventions Block</label>
                             <textarea id="priorPlanInput" class="section-textarea" style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;" placeholder="Paste the prior session's EMR Plan block here..."></textarea>
@@ -877,7 +918,7 @@
                             <textarea id="priorMseInput" class="section-textarea" style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;" placeholder="Paste the prior session's EMR MSE block here..."></textarea>
                         </div>
                     </div>
-                </div>
+                </details>
 
                 <!-- Audio Input Section -->
                 <div class="input-section">
@@ -939,14 +980,15 @@
                 </div>
 
                 <!-- Custom Vocabulary Section -->
-                <div class="input-section">
-                    <div class="section-header">
-                        <label class="section-title">Custom Vocabulary <span
-                                style="color: var(--text-secondary); font-size: 12px; font-weight: normal;">(Optional)</span></label>
+                <details class="input-section">
+                    <summary>
+                        <span>🔤 Custom Vocabulary (Optional)</span>
+                    </summary>
+                    <div style="margin-top: 0.75rem;">
+                        <textarea id="customVocabInput" class="section-textarea"
+                            placeholder="Enter patient names, abbreviations, or medical phrases for spelling accuracy..."></textarea>
                     </div>
-                    <textarea id="customVocabInput" class="section-textarea"
-                        placeholder="Enter patient names, abbreviations, or medical phrases for spelling accuracy..."></textarea>
-                </div>
+                </details>
 
                 <!-- Submit Button -->
                 <button id="generateBtn" class="btn btn-primary btn-block" disabled>

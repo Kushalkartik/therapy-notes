@@ -1826,43 +1826,136 @@
                 flatQs.forEach((q, idx) => {
                     createQuestionCard(q, idx);
                 });
-                return;
+            } else {
+                // Section 1: Client Background & Past History Questions
+                if (historyQs.length > 0) {
+                    const histHeader = document.createElement('div');
+                    histHeader.innerHTML = `
+                        <h4 style="font-size: 14px; font-weight: 700; color: #1e3a8a; margin-top: 1.5rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-family: 'Inter', sans-serif;">
+                            <span>📜</span> Section 1: Client Background & Past History Questions
+                        </h4>
+                        <p style="font-size: 12px; color: #64748b; margin-bottom: 1rem; line-height: 1.4; font-family: 'Inter', sans-serif;">
+                            Provide any missing information regarding the client's past psychiatric, medical, family, social, or substance use history.
+                        </p>
+                    `;
+                    questionsContainer.appendChild(histHeader);
+
+                    historyQs.forEach((q, idx) => {
+                        createQuestionCard(q, idx);
+                    });
+                }
+
+                // Section 2: Clinical & MSE Follow-up Questions
+                if (mseQs.length > 0) {
+                    const mseHeader = document.createElement('div');
+                    mseHeader.innerHTML = `
+                        <h4 style="font-size: 14px; font-weight: 700; color: #701a75; margin-top: 2rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-family: 'Inter', sans-serif;">
+                            <span>🧠</span> Section 2: Clinical & MSE Follow-up Questions
+                        </h4>
+                        <p style="font-size: 12px; color: #64748b; margin-bottom: 1rem; line-height: 1.4; font-family: 'Inter', sans-serif;">
+                            Provide details regarding the client's present appearance, speech, behavior, thoughts, perceptions, or insight observed during the session.
+                        </p>
+                    `;
+                    questionsContainer.appendChild(mseHeader);
+
+                    mseQs.forEach((q, idx) => {
+                        const globalIdx = historyQs.length + idx;
+                        createQuestionCard(q, globalIdx);
+                    });
+                }
             }
 
-            // Section 1: Client Background & Past History Questions
-            if (historyQs.length > 0) {
-                const histHeader = document.createElement('div');
-                histHeader.innerHTML = `
-                    <h4 style="font-size: 14px; font-weight: 700; color: #1e3a8a; margin-top: 1.5rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-family: 'Inter', sans-serif;">
-                        <span>📜</span> Section 1: Client Background & Past History Questions
-                    </h4>
-                    <p style="font-size: 12px; color: #64748b; margin-bottom: 1rem; line-height: 1.4; font-family: 'Inter', sans-serif;">
-                        Provide any missing information regarding the client's past psychiatric, medical, family, social, or substance use history.
-                    </p>
-                `;
-                questionsContainer.appendChild(histHeader);
+            // Automatically detect if this is a demo case and pre-fill the answers
+            if (state.currentDemoId) {
+                const answersMap = {
+                    "intake_1": [
+                        "No, the client did not mention any history of past therapy, hospitalization, or mental health medication.",
+                        "No physical health conditions or medical history relevant to the current academic stressors.",
+                        "No known family history of mental health conditions.",
+                        "First-year student adjusting to university. He has set high self-expectations and feels pressured by peer performance.",
+                        "No substance use reported.",
+                        "The client's thinking is logical and goal-directed, but he possesses extremely high self-expectations and exhibits fair insight, recognizing his stress but attributing it strictly to academic grades.",
+                        "No hallucinations, unusual sensory experiences, or other perceptual disturbances reported."
+                    ],
+                    "intake_2": [
+                        "No, Priya has never attended therapy or taken psychiatric medication.",
+                        "She is in good health and has no chronic medical history or surgical procedures.",
+                        "No family history of mental illness; her parents have no history of anxiety or mood issues.",
+                        "Priya grew up in Mumbai, did well academically, but currently feels lonely in the postgraduate hostel.",
+                        "Priya denies any substance use, including alcohol and tobacco.",
+                        "Her speech was rapid and she was restless, but thinking was goal-directed and insight was fair.",
+                        "She denies any hallucinations or other sensory distortions."
+                    ],
+                    "intake_3": [
+                        "No prior counseling, therapy, or anti-depressants reported.",
+                        "No medical conditions or physical health issues.",
+                        "No family history of depressive disorders.",
+                        "Grew up in Bangalore, currently experiencing software startup burnout, isolates from social circle.",
+                        "No substance use reported.",
+                        "Rohit presented with slowed psychomotor speed, flat affect, linear thoughts, and fair insight.",
+                        "No perceptual abnormalities or sensory disturbances."
+                    ],
+                    "intake_4": [
+                        "No prior mental health support or treatment.",
+                        "No medical history or physical issues.",
+                        "No family history of social phobia.",
+                        "Ananya is a first-year architecture student, struggles to speak in front of peers, isolates.",
+                        "No substance use.",
+                        "Closed posture, soft speech, linear thought process, good insight.",
+                        "No perceptual disturbances."
+                    ],
+                    "intake_5": [
+                        "No prior psychiatric care or diagnoses.",
+                        "Cardiovascular check (ECG) was normal; no other medical conditions.",
+                        "No family history of panic attacks.",
+                        "PhD scholar, works long hours in the lab, has a supportive partner.",
+                        "No substance use other than high caffeine intake (4-5 cups daily).",
+                        "Hypervigilant but oriented, fair insight into physiological panic triggers.",
+                        "No sensory or perceptual abnormalities."
+                    ],
+                    "progress_1": [
+                        "Client was dressed neatly in casuals, appeared cooperative but had minor leg tapping. Speech was normal.",
+                        "He was highly cooperative and receptive to challenging his perfectionistic automatic thoughts.",
+                        "Sleep latency is still high but he reports slight routine improvements.",
+                        "Distress is driven by academic performance anxiety and rigid perfectionistic self-demands.",
+                        "We will establish a structured study schedule and continue CBT restructuring."
+                    ],
+                    "progress_2": [
+                        "Priya was dressed casually, neat, cooperative but fidgeted slightly. Speech was normal.",
+                        "Highly cooperative, practiced PMR exercises and established thesis worry-time limits.",
+                        "Practicing PMR has reduced her somatic muscle tension slightly.",
+                        "Catastrophizing about her thesis and future job search maintains her general worry cycles.",
+                        "We will focus on scheduling exposure tasks for job applications next week."
+                    ],
+                    "progress_3": [
+                        "Rohit was well-groomed, cooperative, showing slightly improved psychomotor speed.",
+                        "Cooperative and active in discussing walk logs.",
+                        "Energy levels are slightly higher, walks completed.",
+                        "Persistent low self-worth and startup burnout maintain his depressed state.",
+                        "Next session will focus on expanding behavioral activation to small team interactions."
+                    ],
+                    "progress_4": [
+                        "Ananya was soft-spoken but showed improved eye contact during review.",
+                        "Highly cooperative and proud of completing the tutorial question exposure.",
+                        "Reduced distress during tutorial presentation, positive progress.",
+                        "Fear of negative evaluation by peers maintains avoidance behaviors.",
+                        "We will practice peer conversation exposures next week."
+                    ],
+                    "progress_5": [
+                        "Dev was oriented, calm, and breathing normally during session.",
+                        "Cooperated fully during the in-session hyperventilation exercise.",
+                        "No lab panic attacks since starting diaphragmatic breathing homework.",
+                        "Hypervigilance to body signals remains the primary maintainer of panic cycles.",
+                        "Next focus is practicing interoceptive exposures in the lab environment."
+                    ]
+                };
 
-                historyQs.forEach((q, idx) => {
-                    createQuestionCard(q, idx);
-                });
-            }
-
-            // Section 2: Clinical & MSE Follow-up Questions
-            if (mseQs.length > 0) {
-                const mseHeader = document.createElement('div');
-                mseHeader.innerHTML = `
-                    <h4 style="font-size: 14px; font-weight: 700; color: #701a75; margin-top: 2rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-family: 'Inter', sans-serif;">
-                        <span>🧠</span> Section 2: Clinical & MSE Follow-up Questions
-                    </h4>
-                    <p style="font-size: 12px; color: #64748b; margin-bottom: 1rem; line-height: 1.4; font-family: 'Inter', sans-serif;">
-                        Provide details regarding the client's present appearance, speech, behavior, thoughts, perceptions, or insight observed during the session.
-                    </p>
-                `;
-                questionsContainer.appendChild(mseHeader);
-
-                mseQs.forEach((q, idx) => {
-                    const globalIdx = historyQs.length + idx;
-                    createQuestionCard(q, globalIdx);
+                const answers = answersMap[state.currentDemoId] || [];
+                answers.forEach((ans, idx) => {
+                    const textarea = document.getElementById(`q_answer_${idx}`);
+                    if (textarea) {
+                        textarea.value = ans;
+                    }
                 });
             }
         }

@@ -1038,7 +1038,7 @@
                 <div id="demoAutofillContainer" style="display: none; background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 1.5rem;">
                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
                         <span style="font-size: 12px; font-weight: 600; color: #475569; font-family: 'Inter', sans-serif;">Testing with sample data?</span>
-                        <button id="btnDemoAutofill" type="button" class="btn" style="background-color: #3b82f6; color: white; padding: 6px 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; transition: background-color 0.2s; min-height: unset; line-height: 1;">🪄 Auto-Fill Demo Answers</button>
+                        <button id="btnDemoAutofill" type="button" class="btn" style="background-color: #3b82f6; color: white; padding: 6px 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; transition: background-color 0.2s; min-height: unset; line-height: 1;">🪄 Auto-Fill Follow-Up Answers</button>
                     </div>
                 </div>
 
@@ -1764,9 +1764,9 @@
 
                     renderQuestions(data);
 
-                    // Show or hide the Auto-fill demo box based on file name
+                    // Show or hide the Auto-fill demo box based on active demo mode
                     const demoBox = document.getElementById('demoAutofillContainer');
-                    if (state.audioFile && state.audioFile.name === 'demo_mode_audio.wav') {
+                    if (state.currentDemoId) {
                         demoBox.style.display = 'block';
                     } else {
                         demoBox.style.display = 'none';
@@ -1864,100 +1864,6 @@
                     });
                 }
             }
-
-            // Automatically detect if this is a demo case and pre-fill the answers
-            if (state.currentDemoId) {
-                const answersMap = {
-                    "intake_1": [
-                        "No, the client did not mention any history of past therapy, hospitalization, or mental health medication.",
-                        "No physical health conditions or medical history relevant to the current academic stressors.",
-                        "No known family history of mental health conditions.",
-                        "First-year student adjusting to university. He has set high self-expectations and feels pressured by peer performance.",
-                        "No substance use reported.",
-                        "The client's thinking is logical and goal-directed, but he possesses extremely high self-expectations and exhibits fair insight, recognizing his stress but attributing it strictly to academic grades.",
-                        "No hallucinations, unusual sensory experiences, or other perceptual disturbances reported."
-                    ],
-                    "intake_2": [
-                        "No, Priya has never attended therapy or taken psychiatric medication.",
-                        "She is in good health and has no chronic medical history or surgical procedures.",
-                        "No family history of mental illness; her parents have no history of anxiety or mood issues.",
-                        "Priya grew up in Mumbai, did well academically, but currently feels lonely in the postgraduate hostel.",
-                        "Priya denies any substance use, including alcohol and tobacco.",
-                        "Her speech was rapid and she was restless, but thinking was goal-directed and insight was fair.",
-                        "She denies any hallucinations or other sensory distortions."
-                    ],
-                    "intake_3": [
-                        "No prior counseling, therapy, or anti-depressants reported.",
-                        "No medical conditions or physical health issues.",
-                        "No family history of depressive disorders.",
-                        "Grew up in Bangalore, currently experiencing software startup burnout, isolates from social circle.",
-                        "No substance use reported.",
-                        "Rohit presented with slowed psychomotor speed, flat affect, linear thoughts, and fair insight.",
-                        "No perceptual abnormalities or sensory disturbances."
-                    ],
-                    "intake_4": [
-                        "No prior mental health support or treatment.",
-                        "No medical history or physical issues.",
-                        "No family history of social phobia.",
-                        "Ananya is a first-year architecture student, struggles to speak in front of peers, isolates.",
-                        "No substance use.",
-                        "Closed posture, soft speech, linear thought process, good insight.",
-                        "No perceptual disturbances."
-                    ],
-                    "intake_5": [
-                        "No prior psychiatric care or diagnoses.",
-                        "Cardiovascular check (ECG) was normal; no other medical conditions.",
-                        "No family history of panic attacks.",
-                        "PhD scholar, works long hours in the lab, has a supportive partner.",
-                        "No substance use other than high caffeine intake (4-5 cups daily).",
-                        "Hypervigilant but oriented, fair insight into physiological panic triggers.",
-                        "No sensory or perceptual abnormalities."
-                    ],
-                    "progress_1": [
-                        "Client was dressed neatly in casuals, appeared cooperative but had minor leg tapping. Speech was normal.",
-                        "He was highly cooperative and receptive to challenging his perfectionistic automatic thoughts.",
-                        "Sleep latency is still high but he reports slight routine improvements.",
-                        "Distress is driven by academic performance anxiety and rigid perfectionistic self-demands.",
-                        "We will establish a structured study schedule and continue CBT restructuring."
-                    ],
-                    "progress_2": [
-                        "Priya was dressed casually, neat, cooperative but fidgeted slightly. Speech was normal.",
-                        "Highly cooperative, practiced PMR exercises and established thesis worry-time limits.",
-                        "Practicing PMR has reduced her somatic muscle tension slightly.",
-                        "Catastrophizing about her thesis and future job search maintains her general worry cycles.",
-                        "We will focus on scheduling exposure tasks for job applications next week."
-                    ],
-                    "progress_3": [
-                        "Rohit was well-groomed, cooperative, showing slightly improved psychomotor speed.",
-                        "Cooperative and active in discussing walk logs.",
-                        "Energy levels are slightly higher, walks completed.",
-                        "Persistent low self-worth and startup burnout maintain his depressed state.",
-                        "Next session will focus on expanding behavioral activation to small team interactions."
-                    ],
-                    "progress_4": [
-                        "Ananya was soft-spoken but showed improved eye contact during review.",
-                        "Highly cooperative and proud of completing the tutorial question exposure.",
-                        "Reduced distress during tutorial presentation, positive progress.",
-                        "Fear of negative evaluation by peers maintains avoidance behaviors.",
-                        "We will practice peer conversation exposures next week."
-                    ],
-                    "progress_5": [
-                        "Dev was oriented, calm, and breathing normally during session.",
-                        "Cooperated fully during the in-session hyperventilation exercise.",
-                        "No lab panic attacks since starting diaphragmatic breathing homework.",
-                        "Hypervigilance to body signals remains the primary maintainer of panic cycles.",
-                        "Next focus is practicing interoceptive exposures in the lab environment."
-                    ]
-                };
-
-                const answers = answersMap[state.currentDemoId] || [];
-                answers.forEach((ans, idx) => {
-                    const textarea = document.getElementById(`q_answer_${idx}`);
-                    if (textarea) {
-                        textarea.value = ans;
-                    }
-                });
-            }
         }
 
         // Clarifications Submission (Phase 2)
@@ -2024,96 +1930,96 @@
 
             const answersMap = {
                 "intake_1": [
-                    "No, the client did not mention any history of past therapy, hospitalization, or mental health medication.",
-                    "No physical health conditions or medical history relevant to the current academic stressors.",
-                    "No known family history of mental health conditions.",
-                    "First-year student adjusting to university. He has set high self-expectations and feels pressured by peer performance.",
-                    "No substance use reported.",
-                    "The client's thinking is logical and goal-directed, but he possesses extremely high self-expectations and exhibits fair insight, recognizing his stress but attributing it strictly to academic grades.",
-                    "No hallucinations, unusual sensory experiences, or other perceptual disturbances reported."
+                    "Uh, as far as I know, he hasn't had any previous counseling or psychiatric treatment. No hospitalizations, and he is not taking any medications.",
+                    "Let's see... no, there are no chronic physical health conditions or medical issues mentioned that would relate to his current stress levels.",
+                    "Um, he denied any history of mental health disorders in his family when I asked him.",
+                    "Well, he's a first-year undergraduate student here. He was expressing that the adjustment to the college environment and high performance pressure compared to his peers has been really challenging for him.",
+                    "He denies any substance use, including alcohol, smoking, or anything else.",
+                    "Well, during our talk, his thought process was linear, but he's got really rigid perfectionistic expectations of himself. His insight is okay—he knows he's stressed, but he sort of blames it all on his grades.",
+                    "No, there were absolutely no perceptual issues or hallucinations reported or observed."
                 ],
                 "intake_2": [
-                    "No, Priya has never attended therapy or taken psychiatric medication.",
-                    "She is in good health and has no chronic medical history or surgical procedures.",
-                    "No family history of mental illness; her parents have no history of anxiety or mood issues.",
-                    "Priya grew up in Mumbai, did well academically, but currently feels lonely in the postgraduate hostel.",
-                    "Priya denies any substance use, including alcohol and tobacco.",
-                    "Her speech was rapid and she was restless, but thinking was goal-directed and insight was fair.",
-                    "She denies any hallucinations or other sensory distortions."
+                    "Okay, let's document that Priya has never seen a therapist before and has never been prescribed any psychiatric medication.",
+                    "Regarding medical history... she's generally healthy, no major illnesses, surgeries, or chronic conditions to note.",
+                    "Um, family history is clean. Neither of her parents or siblings have any diagnosed anxiety or mood disorders.",
+                    "Well, she moved from Mumbai for her postgraduate studies. She mentioned she's feeling pretty isolated in the hostel and is finding it hard to cope with the pressure of her final thesis.",
+                    "She doesn't drink or smoke, so no history of substance use at all.",
+                    "During the session, she was talking pretty fast, showing some restlessness, but her thoughts were goal-directed. She definitely has fair insight into how her anxiety is impacting her daily routine.",
+                    "No hallucinations, delusions, or other perceptual distortions were present."
                 ],
                 "intake_3": [
-                    "No prior counseling, therapy, or anti-depressants reported.",
-                    "No medical conditions or physical health issues.",
-                    "No family history of depressive disorders.",
-                    "Grew up in Bangalore, currently experiencing software startup burnout, isolates from social circle.",
-                    "No substance use reported.",
-                    "Rohit presented with slowed psychomotor speed, flat affect, linear thoughts, and fair insight.",
-                    "No perceptual abnormalities or sensory disturbances."
+                    "No, Rohit hasn't had any counseling or therapy before, and he has never been on antidepressants.",
+                    "Physically, he's fine. No history of major illness or medical concerns.",
+                    "Um, there's no known family history of depression or other mood disorders.",
+                    "Let's see... he grew up in Bangalore and works as a software engineer at a startup. He's been feeling severe burnout lately, which is causing him to isolate himself completely from his friends and family.",
+                    "No substance use reported. He doesn't consume alcohol or drugs.",
+                    "Well, he showed noticeable psychomotor slowing during our conversation. His affect was flat, though his thinking was logical. He has reasonable insight into his burnout.",
+                    "Perception is normal. No evidence of any sensory disturbances or hallucinations."
                 ],
                 "intake_4": [
-                    "No prior mental health support or treatment.",
-                    "No medical history or physical issues.",
-                    "No family history of social phobia.",
-                    "Ananya is a first-year architecture student, struggles to speak in front of peers, isolates.",
-                    "No substance use.",
-                    "Closed posture, soft speech, linear thought process, good insight.",
-                    "No perceptual disturbances."
+                    "No, Ananya hasn't had any prior counseling, therapy, or psychiatric consultations.",
+                    "She has no active medical conditions or physical issues.",
+                    "Um, there's no family history of social anxiety or psychiatric disorders.",
+                    "She is a first-year architecture student. She's been struggling a lot with speaking in front of people, like in class discussions, and has started avoiding group work altogether.",
+                    "No history of substance use, alcohol, or smoking.",
+                    "She maintained a closed posture during the session, and her voice was very soft and hesitant. Her thinking was linear, and she exhibits good insight into her fears.",
+                    "Perception was normal, no signs of perceptual disturbances."
                 ],
                 "intake_5": [
-                    "No prior psychiatric care or diagnoses.",
-                    "Cardiovascular check (ECG) was normal; no other medical conditions.",
-                    "No family history of panic attacks.",
-                    "PhD scholar, works long hours in the lab, has a supportive partner.",
-                    "No substance use other than high caffeine intake (4-5 cups daily).",
-                    "Hypervigilant but oriented, fair insight into physiological panic triggers.",
-                    "No sensory or perceptual abnormalities."
+                    "Uh, Dev has never received any mental health treatment, therapy, or psychiatric medication in the past.",
+                    "He mentioned he recently went to a cardiologist for chest pain, but the ECG and all tests were completely normal. No other medical issues.",
+                    "No family history of panic attacks or anxiety disorders.",
+                    "Well, he's a PhD scholar and spends long, stressful hours in the lab. He has a supportive partner, but the workload has been quite overwhelming.",
+                    "He doesn't use substances, but he did mention drinking a lot of coffee, about four to five cups a day, to stay awake.",
+                    "He appeared quite hypervigilant, constantly checking his pulse, but he was fully oriented. He has fair insight that his physical symptoms are related to panic.",
+                    "No perceptual disturbances or hallucinations were reported."
                 ],
                 "progress_1": [
-                    "Client was dressed neatly in casuals, appeared cooperative but had minor leg tapping. Speech was normal.",
-                    "He was highly cooperative and receptive to challenging his perfectionistic automatic thoughts.",
-                    "Sleep latency is still high but he reports slight routine improvements.",
-                    "Distress is driven by academic performance anxiety and rigid perfectionistic self-demands.",
-                    "We will establish a structured study schedule and continue CBT restructuring."
+                    "Okay, let's see. Aarav was dressed in simple casuals. He seemed cooperative, though I did notice some minor leg tapping. His speech rate and volume were completely normal.",
+                    "He was highly cooperative and really receptive when we worked on identifying his perfectionistic beliefs.",
+                    "He reports he's still struggling with sleep, but his routine has improved slightly over the past week.",
+                    "His distress is clearly being driven by academic performance anxiety and these rigid perfectionistic standards he sets for himself.",
+                    "For the plan, we're going to set up a structured study schedule and continue with cognitive restructuring in our next session."
                 ],
                 "progress_2": [
-                    "Priya was dressed casually, neat, cooperative but fidgeted slightly. Speech was normal.",
-                    "Highly cooperative, practiced PMR exercises and established thesis worry-time limits.",
-                    "Practicing PMR has reduced her somatic muscle tension slightly.",
-                    "Catastrophizing about her thesis and future job search maintains her general worry cycles.",
-                    "We will focus on scheduling exposure tasks for job applications next week."
+                    "Priya was wearing casual hostel clothes, appeared neat, and was cooperative, though she fidgeted with her hands. Speech was normal in tone and pace.",
+                    "She was very cooperative. She did her PMR homework and worked on setting worry-time limits for her thesis anxiety.",
+                    "She mentioned that the progressive muscle relaxation has actually helped reduce her physical tension a bit.",
+                    "Her worry cycles are still being maintained by catastrophizing about her thesis progress and getting a job after graduation.",
+                    "Next week, we'll focus on scheduling exposure tasks specifically related to submitting job applications."
                 ],
                 "progress_3": [
-                    "Rohit was well-groomed, cooperative, showing slightly improved psychomotor speed.",
-                    "Cooperative and active in discussing walk logs.",
-                    "Energy levels are slightly higher, walks completed.",
-                    "Persistent low self-worth and startup burnout maintain his depressed state.",
-                    "Next session will focus on expanding behavioral activation to small team interactions."
+                    "Rohit looked neat and well-groomed today. He was cooperative, and his psychomotor speed actually seemed slightly improved compared to our initial intake.",
+                    "He cooperated well and was quite active when we went over his logs for his morning walks.",
+                    "He reported a slight boost in his energy levels and managed to complete most of his scheduled walks.",
+                    "The depression is still being kept active by his low self-worth and feelings of burnout from his startup job.",
+                    "Next session, we are going to work on expanding his behavioral activation to include some small, low-stress team interactions."
                 ],
                 "progress_4": [
-                    "Ananya was soft-spoken but showed improved eye contact during review.",
-                    "Highly cooperative and proud of completing the tutorial question exposure.",
-                    "Reduced distress during tutorial presentation, positive progress.",
-                    "Fear of negative evaluation by peers maintains avoidance behaviors.",
-                    "We will practice peer conversation exposures next week."
+                    "Ananya was soft-spoken as usual, but she actually maintained much better eye contact today when we were reviewing her week.",
+                    "She was incredibly cooperative and felt proud of herself for asking a question during her tutorial session.",
+                    "She noticed her anxiety levels were lower than expected once she actually asked the question, which is great progress.",
+                    "Her avoidance is still being driven by this persistent fear of negative evaluation by her peers.",
+                    "For next week, we're going to plan and practice some basic peer conversation exposures."
                 ],
                 "progress_5": [
-                    "Dev was oriented, calm, and breathing normally during session.",
-                    "Cooperated fully during the in-session hyperventilation exercise.",
-                    "No lab panic attacks since starting diaphragmatic breathing homework.",
-                    "Hypervigilance to body signals remains the primary maintainer of panic cycles.",
-                    "Next focus is practicing interoceptive exposures in the lab environment."
+                    "Dev was oriented, calm, and had normal respiration during our time today. No signs of hypervigilance.",
+                    "He was fully cooperative during the in-session hyperventilation exercise to mimic panic symptoms.",
+                    "He reports he hasn't had any panic attacks in the lab since he started practicing the diaphragmatic breathing exercises.",
+                    "His panic cycle is still being maintained by a tendency to over-interpret physical body sensations.",
+                    "Next session, we will focus on practicing interoceptive exposures directly in the lab environment."
                 ]
             };
 
             answers = answersMap[demoId] || answersMap["intake_1"];
-            
+
             answers.forEach((ans, idx) => {
                 const textarea = document.getElementById(`q_answer_${idx}`);
                 if (textarea) {
                     textarea.value = ans;
                 }
             });
-            
+
             const btn = document.getElementById('btnDemoAutofill');
             const originalText = btn.innerHTML;
             btn.innerHTML = "✓ Auto-Filled!";

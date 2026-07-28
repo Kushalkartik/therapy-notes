@@ -739,10 +739,12 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
             transition: all 0.2s ease;
         }
+
         .provisional-container:hover {
             border-color: #3b82f6;
             background-color: #f5f9ff;
         }
+
         .provisional-tag {
             font-size: 10px;
             font-weight: 700;
@@ -755,6 +757,7 @@
             display: inline-block;
             margin-bottom: 8px;
         }
+
         .provisional-text {
             font-size: 13px;
             color: #1e3a8a;
@@ -762,11 +765,13 @@
             margin-bottom: 10px;
             font-weight: 500;
         }
+
         .provisional-actions {
             display: flex;
             gap: 8px;
             flex-wrap: wrap;
         }
+
         .btn-prov {
             border: none;
             padding: 5px 12px;
@@ -779,22 +784,27 @@
             align-items: center;
             gap: 4px;
         }
+
         .btn-prov:hover {
             opacity: 0.9;
             transform: translateY(-0.5px);
         }
+
         .btn-prov:active {
             transform: translateY(0);
         }
+
         .btn-prov-accept {
             background-color: #2563eb;
             color: white;
         }
+
         .btn-prov-reject {
             background-color: #ffffff;
             color: #475569;
             border: 1px solid #cbd5e1;
         }
+
         .btn-prov-edit {
             background-color: #ffffff;
             color: #475569;
@@ -811,11 +821,13 @@
             margin-bottom: 1.5rem;
             transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
+
         details.input-section[open] {
             border-color: #2563eb;
             background: rgba(37, 99, 235, 0.05);
             box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.05);
         }
+
         details.input-section summary {
             font-weight: 600;
             font-size: 13px;
@@ -828,15 +840,18 @@
             cursor: pointer;
             user-select: none;
         }
+
         details.input-section summary::-webkit-details-marker {
             display: none;
         }
+
         details.input-section summary::after {
             content: '▼';
             font-size: 10px;
             color: var(--text-secondary);
             transition: transform 0.2s ease;
         }
+
         details.input-section[open] summary::after {
             transform: rotate(180deg);
             color: #2563eb;
@@ -883,7 +898,8 @@
                         style="margin: 0; font-size: 12px; line-height: 1.4; color: #1e3a8a; font-family: 'Inter', sans-serif;">
                         This platform is currently undergoing active clinical validation. We are seeking professional
                         critiques, medical advisory input, and feature recommendations. Please share your suggestions
-                        with us via our <a href="https://forms.gle/kqBnzsK4PfVzzEVs8" target="_blank" style="color: #2563eb; font-weight: 600; text-decoration: underline;">Feedback Form</a>!
+                        with us via our <a href="https://forms.gle/kqBnzsK4PfVzzEVs8" target="_blank"
+                            style="color: #2563eb; font-weight: 600; text-decoration: underline;">Feedback Form</a>!
                     </p>
                 </div>
             </div>
@@ -897,7 +913,8 @@
                     <div class="section-header">
                         <label class="section-title">Session Category</label>
                     </div>
-                    <select id="sessionCategoryInput" class="section-input" style="width: 100%; margin-bottom: 0.5rem;" onchange="togglePriorSessionInputs()">
+                    <select id="sessionCategoryInput" class="section-input" style="width: 100%; margin-bottom: 0.5rem;"
+                        onchange="togglePriorSessionInputs()">
                         <option value="intake">Intake Session</option>
                         <option value="progress" selected>Follow-up Session</option>
                     </select>
@@ -910,12 +927,20 @@
                     </summary>
                     <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.75rem;">
                         <div>
-                            <label class="section-title" style="font-size: 11px; margin-bottom: 0.25rem; font-weight: 500; display: inline-block;">Prior Session Plan &amp; Interventions Block</label>
-                            <textarea id="priorPlanInput" class="section-textarea" style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;" placeholder="Paste the prior session's EMR Plan block here..."></textarea>
+                            <label class="section-title"
+                                style="font-size: 11px; margin-bottom: 0.25rem; font-weight: 500; display: inline-block;">Prior
+                                Session Plan &amp; Interventions Block</label>
+                            <textarea id="priorPlanInput" class="section-textarea"
+                                style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;"
+                                placeholder="Paste the prior session's EMR Plan block here..."></textarea>
                         </div>
                         <div>
-                            <label class="section-title" style="font-size: 11px; margin-bottom: 0.25rem; font-weight: 500; display: inline-block;">Prior Session MSE &amp; Risk Block</label>
-                            <textarea id="priorMseInput" class="section-textarea" style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;" placeholder="Paste the prior session's EMR MSE block here..."></textarea>
+                            <label class="section-title"
+                                style="font-size: 11px; margin-bottom: 0.25rem; font-weight: 500; display: inline-block;">Prior
+                                Session MSE &amp; Risk Block</label>
+                            <textarea id="priorMseInput" class="section-textarea"
+                                style="min-height: 70px; font-size: 12px; padding: 0.5rem; width: 100%;"
+                                placeholder="Paste the prior session's EMR MSE block here..."></textarea>
                         </div>
                     </div>
                 </details>
@@ -934,33 +959,48 @@
                         <div id="audioFileInfo" class="hidden"></div>
                     </div>
                     <!-- Demo Case Studies Selector -->
-                    <div style="margin-top: 15px; border-top: 1px dashed var(--border-color); padding-top: 15px; text-align: left;">
-                        <label class="section-title" style="display: flex; align-items: center; gap: 0.5rem; font-size: 12px; margin-bottom: 8px;">
+                    <div
+                        style="margin-top: 15px; border-top: 1px dashed var(--border-color); padding-top: 15px; text-align: left;">
+                        <label class="section-title"
+                            style="display: flex; align-items: center; gap: 0.5rem; font-size: 12px; margin-bottom: 8px;">
                             💡 Select Clinical Demo Case Study
                         </label>
                         <div style="display: flex; gap: 8px;">
-                            <select id="demoCaseSelector" class="section-input" style="flex: 1; font-size: 12px; height: 36px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border-color);" onchange="updateDemoDescription()">
+                            <select id="demoCaseSelector" class="section-input"
+                                style="flex: 1; font-size: 12px; height: 36px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border-color);"
+                                onchange="updateDemoDescription()">
                                 <option value="">-- Choose a pre-loaded clinical case --</option>
                                 <optgroup label="Intake Sessions (5)">
-                                    <option value="intake_1">Intake 1: Kushal (Academic anxiety & perfectionism)</option>
+                                    <option value="intake_1">Intake 1: Kushal (Academic anxiety & perfectionism)
+                                    </option>
                                     <option value="intake_2">Intake 2: Priya (Somatic GAD & thesis worry)</option>
                                     <option value="intake_3">Intake 3: Rohit (MDD, burnout & fatigue)</option>
-                                    <option value="intake_4">Intake 4: Ananya (Social anxiety & presentation phobia)</option>
-                                    <option value="intake_5">Intake 5: Dev (PhD panic disorder & hypervigilance)</option>
+                                    <option value="intake_4">Intake 4: Ananya (Social anxiety & presentation phobia)
+                                    </option>
+                                    <option value="intake_5">Intake 5: Dev (PhD panic disorder & hypervigilance)
+                                    </option>
                                 </optgroup>
                                 <optgroup label="Follow-up Sessions (5)">
-                                    <option value="progress_1">Follow-up 1: Kushal (Routine review & CBT thoughts)</option>
-                                    <option value="progress_2">Follow-up 2: Priya (thesis worry limits, PMR practice)</option>
-                                    <option value="progress_3">Follow-up 3: Rohit (behavioral activation walks progress)</option>
-                                    <option value="progress_4">Follow-up 4: Ananya (graded exposure exposure task review)</option>
-                                    <option value="progress_5">Follow-up 5: Dev (hyperventilation interoceptive exposure review)</option>
+                                    <option value="progress_1">Follow-up 1: Kushal (Routine review & CBT thoughts)
+                                    </option>
+                                    <option value="progress_2">Follow-up 2: Priya (thesis worry limits, PMR practice)
+                                    </option>
+                                    <option value="progress_3">Follow-up 3: Rohit (behavioral activation walks progress)
+                                    </option>
+                                    <option value="progress_4">Follow-up 4: Ananya (graded exposure exposure task
+                                        review)</option>
+                                    <option value="progress_5">Follow-up 5: Dev (hyperventilation interoceptive exposure
+                                        review)</option>
                                 </optgroup>
                             </select>
-                            <button type="button" id="loadDemoBtn" class="btn" style="background-color: #2563eb; color: white; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; min-height: unset; height: 36px; line-height: 36px;" onclick="loadSelectedDemo()">
+                            <button type="button" id="loadDemoBtn" class="btn"
+                                style="background-color: #2563eb; color: white; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; min-height: unset; height: 36px; line-height: 36px;"
+                                onclick="loadSelectedDemo()">
                                 Load Demo
                             </button>
                         </div>
-                        <div id="demoDescriptionText" style="font-size: 11px; color: var(--text-secondary); margin-top: 6px; font-style: italic;">
+                        <div id="demoDescriptionText"
+                            style="font-size: 11px; color: var(--text-secondary); margin-top: 6px; font-style: italic;">
                             Select a case and click "Load Demo" to simulate live recording & scribble pad inputs.
                         </div>
                     </div>
@@ -1035,10 +1075,16 @@
                 </p>
 
                 <!-- Demo Auto-Fill Card -->
-                <div id="demoAutofillContainer" style="display: none; background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 1.5rem;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                        <span style="font-size: 12px; font-weight: 600; color: #475569; font-family: 'Inter', sans-serif;">Testing with sample data?</span>
-                        <button id="btnDemoAutofill" type="button" class="btn" style="background-color: #3b82f6; color: white; padding: 6px 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; transition: background-color 0.2s; min-height: unset; line-height: 1;">🪄 Auto-Fill Follow-Up Answers</button>
+                <div id="demoAutofillContainer"
+                    style="display: none; background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 1.5rem;">
+                    <div
+                        style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                        <span
+                            style="font-size: 12px; font-weight: 600; color: #475569; font-family: 'Inter', sans-serif;">Testing
+                            with sample data?</span>
+                        <button id="btnDemoAutofill" type="button" class="btn"
+                            style="background-color: #3b82f6; color: white; padding: 6px 12px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; cursor: pointer; transition: background-color 0.2s; min-height: unset; line-height: 1;">🪄
+                            Auto-Fill Follow-Up Answers</button>
                     </div>
                 </div>
 
@@ -1065,57 +1111,92 @@
             </div>
 
             <!-- Unified 5-Block EMR Note Display -->
-            <div class="emr-note-container no-print" id="emrUnifiedContainer" style="display: flex; flex-direction: column; gap: 1.5rem; width: 100%;">
-                <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); padding: 1rem; border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-                    <div style="font-weight: 700; color: var(--text-primary); font-size: 16px; display: flex; align-items: center; gap: 0.5rem;">📋 Copy EMR Record Blocks</div>
-                    <button id="copyFullNoteBtn" class="btn btn-primary" style="margin: 0; padding: 0.5rem 1rem; font-size: 14px;">
+            <div class="emr-note-container no-print" id="emrUnifiedContainer"
+                style="display: flex; flex-direction: column; gap: 1.5rem; width: 100%;">
+                <div
+                    style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); padding: 1rem; border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                    <div
+                        style="font-weight: 700; color: var(--text-primary); font-size: 16px; display: flex; align-items: center; gap: 0.5rem;">
+                        📋 Copy EMR Record Blocks</div>
+                    <button id="copyFullNoteBtn" class="btn btn-primary"
+                        style="margin: 0; padding: 0.5rem 1rem; font-size: 14px;">
                         Copy Full Note
                     </button>
                 </div>
 
                 <!-- 1. History Block -->
-                <div class="card emr-block-card" id="emrHistoryCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                <div class="card emr-block-card" id="emrHistoryCard"
+                    style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">📜 1. History Block (HPI &amp; Past History)</span>
-                        <button id="copyHistoryBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                        <span class="emr-note-title"
+                            style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">📜
+                            1. History Block (HPI &amp; Past History)</span>
+                        <button id="copyHistoryBtn" class="btn btn-success"
+                            style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
                     </div>
-                    <textarea id="emrHistoryText" class="emr-note-text" style="height: 150px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                    <textarea id="emrHistoryText" class="emr-note-text"
+                        style="height: 150px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;"
+                        spellcheck="false"></textarea>
                 </div>
 
                 <!-- 2. MSE Block -->
-                <div class="card emr-block-card" id="emrMseCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                <div class="card emr-block-card" id="emrMseCard"
+                    style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">🧠 2. Mental Status Examination (MSE) Block</span>
-                        <button id="copyMseBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                        <span class="emr-note-title"
+                            style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">🧠
+                            2. Mental Status Examination (MSE) Block</span>
+                        <button id="copyMseBtn" class="btn btn-success"
+                            style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
                     </div>
-                    <textarea id="emrMseText" class="emr-note-text" style="height: 200px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                    <textarea id="emrMseText" class="emr-note-text"
+                        style="height: 200px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;"
+                        spellcheck="false"></textarea>
                 </div>
 
                 <!-- 3. Risk Assessment Block -->
-                <div class="card emr-block-card" id="emrRiskCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                <div class="card emr-block-card" id="emrRiskCard"
+                    style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">⚠️ 3. Risk Assessment &amp; Formulation Block</span>
-                        <button id="copyRiskBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                        <span class="emr-note-title"
+                            style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">⚠️
+                            3. Risk Assessment &amp; Formulation Block</span>
+                        <button id="copyRiskBtn" class="btn btn-success"
+                            style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
                     </div>
-                    <textarea id="emrRiskText" class="emr-note-text" style="height: 180px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                    <textarea id="emrRiskText" class="emr-note-text"
+                        style="height: 180px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;"
+                        spellcheck="false"></textarea>
                 </div>
 
                 <!-- 4. Clinical Formulation Block -->
-                <div class="card emr-block-card" id="emrFormulationCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                <div class="card emr-block-card" id="emrFormulationCard"
+                    style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">🔍 4. Clinical Formulation / 4Ps Block</span>
-                        <button id="copyFormulationBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                        <span class="emr-note-title"
+                            style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">🔍
+                            4. Clinical Formulation / 4Ps Block</span>
+                        <button id="copyFormulationBtn" class="btn btn-success"
+                            style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
                     </div>
-                    <textarea id="emrFormulationText" class="emr-note-text" style="height: 150px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                    <textarea id="emrFormulationText" class="emr-note-text"
+                        style="height: 150px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;"
+                        spellcheck="false"></textarea>
                 </div>
 
                 <!-- 5. Plan & Interventions Block -->
-                <div class="card emr-block-card" id="emrPlanCard" style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
+                <div class="card emr-block-card" id="emrPlanCard"
+                    style="margin: 0; padding: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span class="emr-note-title" style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">📅 5. Plan, Interventions &amp; Diagnosis Block</span>
-                        <button id="copyPlanBtn" class="btn btn-success" style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
+                        <span class="emr-note-title"
+                            style="font-weight: 700; font-size: 15px; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">📅
+                            5. Plan, Interventions &amp; Diagnosis Block</span>
+                        <button id="copyPlanBtn" class="btn btn-success"
+                            style="margin: 0; padding: 0.25rem 0.75rem; font-size: 12px;">Copy Block</button>
                     </div>
-                    <textarea id="emrPlanText" class="emr-note-text" style="height: 220px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;" spellcheck="false"></textarea>
+                    <textarea id="emrPlanText" class="emr-note-text"
+                        style="height: 220px; width: 100%; border-radius: 8px; font-family: monospace; font-size: 13px;"
+                        spellcheck="false"></textarea>
                 </div>
             </div>
 
@@ -1134,7 +1215,11 @@
                 class="no-print">
                 <button id="editBtn" class="btn btn-primary">Edit Note</button>
                 <button id="copyToClipboardBtn" class="btn btn-success">Copy to Clipboard</button>
-                <a href="https://forms.gle/kqBnzsK4PfVzzEVs8" target="_blank" class="btn" style="text-decoration: none; background: linear-gradient(135deg, #ef4444, #f59e0b); color: white; border: none; font-weight: 700; box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4); text-shadow: 0 1px 2px rgba(0,0,0,0.15); display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='scale(1.03)'; this.style.boxShadow='0 6px 20px rgba(239, 68, 68, 0.5)';" onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 14px rgba(239, 68, 68, 0.4)';">💬 Share Feedback</a>
+                <a href="https://forms.gle/kqBnzsK4PfVzzEVs8" target="_blank" class="btn"
+                    style="text-decoration: none; background: linear-gradient(135deg, #ef4444, #f59e0b); color: white; border: none; font-weight: 700; box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4); text-shadow: 0 1px 2px rgba(0,0,0,0.15); display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; transition: transform 0.2s, box-shadow 0.2s;"
+                    onmouseover="this.style.transform='scale(1.03)'; this.style.boxShadow='0 6px 20px rgba(239, 68, 68, 0.5)';"
+                    onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 14px rgba(239, 68, 68, 0.4)';">💬
+                    Share Feedback</a>
                 <button id="downloadPdfBtn" class="btn btn-primary">Download PDF</button>
                 <button id="downloadTxtBtn" class="btn btn-secondary">Download .txt</button>
                 <button id="newSessionBtn" class="btn btn-secondary">Start New Session</button>
@@ -1296,7 +1381,7 @@
         const loadingStatus = document.getElementById('loadingStatus');
 
         // Toggle Prior Session Inputs display based on category
-        window.togglePriorSessionInputs = function() {
+        window.togglePriorSessionInputs = function () {
             const isProgress = sessionCategoryInput.value === 'progress';
             const priorSessionContainer = document.getElementById('priorSessionContainer');
             if (priorSessionContainer) {
@@ -1326,12 +1411,12 @@
         // Provisional suggestions rendering and action handlers
         function renderFieldWithProvisional(fieldPath, value, fallback) {
             if (!value || value.trim() === "") return `<div class="doc-field-value">${escapeHtml(fallback)}</div>`;
-            
+
             const match = value.match(/\[Provisional:\s*([\s\S]*?)\]/);
             if (match) {
                 // Highlight suggestion blocks in display
                 const displayHtml = escapeHtml(value).replace(/\[Provisional:\s*([\s\S]*?)\]/g, `<span style="background-color: #dbeafe; color: #1e3a8a; padding: 2px 6px; border-radius: 4px; font-weight: 600; border: 1px solid #bfdbfe;">$1</span>`);
-                
+
                 return `
                     <div class="provisional-container" id="prov_card_${fieldPath}">
                         <div style="display: flex; justify-content: space-between; align-items: start;">
@@ -1346,7 +1431,7 @@
                     </div>
                 `;
             }
-            
+
             return `<div class="doc-field-value" id="field_val_${fieldPath}">${escapeHtml(value)}</div>`;
         }
 
@@ -1369,7 +1454,7 @@
             current[parts[parts.length - 1]] = value;
         }
 
-        window.acceptProvisional = function(fieldPath) {
+        window.acceptProvisional = function (fieldPath) {
             const value = getNestedValue(state.note, fieldPath);
             if (!value) return;
             const cleaned = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1');
@@ -1378,10 +1463,10 @@
             renderClinicalDocument();
         };
 
-        window.rejectProvisional = function(fieldPath) {
+        window.rejectProvisional = function (fieldPath) {
             const value = getNestedValue(state.note, fieldPath);
             if (!value) return;
-            
+
             let fallback = "None documented.";
             if (fieldPath.includes('affect')) {
                 fallback = "Affect was observed to be not assessed in this session.";
@@ -1390,19 +1475,19 @@
             } else if (fieldPath.includes('session_structure')) {
                 fallback = value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, "Not documented");
             }
-            
+
             setNestedValue(state.note, fieldPath, fallback);
             updateEmrBlocksDisplay();
             renderClinicalDocument();
         };
 
-        window.editProvisional = function(fieldPath) {
+        window.editProvisional = function (fieldPath) {
             const value = getNestedValue(state.note, fieldPath);
             if (!value) return;
-            
+
             const match = value.match(/\[Provisional:\s*([\s\S]*?)\]/);
             const textToEdit = match ? value.replace(/\[Provisional:\s*([\s\S]*?)\]/g, '$1') : value;
-            
+
             const card = document.getElementById(`prov_card_${fieldPath}`);
             if (card) {
                 card.innerHTML = `
@@ -1421,13 +1506,13 @@
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.btn-prov');
             if (!btn) return;
-            
+
             e.preventDefault();
             e.stopPropagation();
-            
+
             const action = btn.getAttribute('data-action');
             const path = btn.getAttribute('data-path');
-            
+
             if (action === 'accept') {
                 window.acceptProvisional(path);
             } else if (action === 'reject') {
@@ -2109,7 +2194,7 @@
                     .map(part => (part || '').trim())
                     .filter(part => part && part !== "None documented" && part !== "Not reported in session summary" && part !== "")
                     .join(' ');
-                
+
                 // Deduplicate sentences case-insensitively
                 const sentences = joined.split(/(?<=[.!?])\s+/);
                 const uniqueSentences = [];
@@ -2205,7 +2290,7 @@
                 riskLines.push(`  * Harm to Others Status: ${clean(r.harm_to_others_status)}`);
                 riskLines.push(`  * Lethality Assessment: ${clean(r.lethality_assessment)}`);
                 riskLines.push(`  * Clinical Risk Reasoning: ${clean(r.clinical_reasoning)}`);
-                
+
                 const protective = (r.protective_factors && r.protective_factors.length > 0) ? r.protective_factors.join('; ') : '';
                 if (protective.trim()) {
                     riskLines.push(`  * Protective Factors: ${clean(protective)}`);
@@ -2316,7 +2401,7 @@
                 if (p.chief_concern && p.chief_concern.trim()) {
                     dataLines.push(`CHIEF CONCERN: ${clean(p.chief_concern)}\n`);
                 }
-                
+
                 const mseLines = [];
                 if (p.mood && p.mood.trim() && p.mood.trim() !== "Client's mood not explicitly reported in this session." && p.mood.trim() !== "Client's mood not reported in this session.") {
                     mseLines.push(`  * Mood (Subjective): ${clean(p.mood)}`);
@@ -2862,35 +2947,35 @@
                             <!-- HISTORY OF PRESENT ILLNESS -->
                             <div class="doc-section">
                                 <div class="doc-section-title">HISTORY OF PRESENT ILLNESS</div>
-                                ${note.hpi_section && note.hpi_section.history_of_present_illness && !['not reported','not reported in this session.'].includes(note.hpi_section.history_of_present_illness.toLowerCase().trim()) ? `
+                                ${note.hpi_section && note.hpi_section.history_of_present_illness && !['not reported', 'not reported in this session.'].includes(note.hpi_section.history_of_present_illness.toLowerCase().trim()) ? `
                                 <div class="doc-field">
                                     <div class="doc-field-value" style="white-space: pre-wrap; line-height: 1.5; text-align: justify;">${escapeHtml(note.hpi_section.history_of_present_illness)}</div>
                                 </div>` : `
                                 <!-- Legacy fallback -->
-                                ${note.hpi_section && note.hpi_section.baseline_functioning && !['not reported','not reported in this session.'].includes(note.hpi_section.baseline_functioning.toLowerCase().trim()) ? `
+                                ${note.hpi_section && note.hpi_section.baseline_functioning && !['not reported', 'not reported in this session.'].includes(note.hpi_section.baseline_functioning.toLowerCase().trim()) ? `
                                 <div class="doc-field">
                                     <div class="doc-field-label">Baseline Functioning</div>
                                     <div class="doc-field-value">${escapeHtml(note.hpi_section.baseline_functioning)}</div>
                                 </div>` : ''}
                                 <div class="doc-field" style="margin-top:0.75rem;">
                                     <div class="doc-field-label">Symptom Onset &amp; Timeline</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.symptom_onset && !['not reported','not reported in this session.'].includes(note.hpi_section.symptom_onset.toLowerCase().trim()) ? note.hpi_section.symptom_onset : 'Not documented in this session')}</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.symptom_onset && !['not reported', 'not reported in this session.'].includes(note.hpi_section.symptom_onset.toLowerCase().trim()) ? note.hpi_section.symptom_onset : 'Not documented in this session')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top:0.75rem;">
                                     <div class="doc-field-label">Precipitating Event</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.precipitating_event && !['not reported','not reported in this session.','no specific precipitating event identified in this session.'].includes(note.hpi_section.precipitating_event.toLowerCase().trim()) ? note.hpi_section.precipitating_event : 'Not documented in this session')}</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.precipitating_event && !['not reported', 'not reported in this session.', 'no specific precipitating event identified in this session.'].includes(note.hpi_section.precipitating_event.toLowerCase().trim()) ? note.hpi_section.precipitating_event : 'Not documented in this session')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top:0.75rem;">
                                     <div class="doc-field-label">Course of Symptoms</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.symptom_course && !['not reported','not reported in this session.'].includes(note.hpi_section.symptom_course.toLowerCase().trim()) ? note.hpi_section.symptom_course : 'Not documented in this session')}</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.symptom_course && !['not reported', 'not reported in this session.'].includes(note.hpi_section.symptom_course.toLowerCase().trim()) ? note.hpi_section.symptom_course : 'Not documented in this session')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top:0.75rem;">
                                     <div class="doc-field-label">Functional Impact</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.functional_impact && !['not reported','not reported in this session.'].includes(note.hpi_section.functional_impact.toLowerCase().trim()) ? note.hpi_section.functional_impact : 'Not documented in this session')}</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.functional_impact && !['not reported', 'not reported in this session.'].includes(note.hpi_section.functional_impact.toLowerCase().trim()) ? note.hpi_section.functional_impact : 'Not documented in this session')}</div>
                                 </div>
                                 <div class="doc-field" style="margin-top:0.75rem;">
                                     <div class="doc-field-label">Reason for Seeking Help Now</div>
-                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.why_now && !['not reported','not reported in this session.'].includes(note.hpi_section.why_now.toLowerCase().trim()) ? note.hpi_section.why_now : 'Not documented in this session')}</div>
+                                    <div class="doc-field-value">${escapeHtml(note.hpi_section && note.hpi_section.why_now && !['not reported', 'not reported in this session.'].includes(note.hpi_section.why_now.toLowerCase().trim()) ? note.hpi_section.why_now : 'Not documented in this session')}</div>
                                 </div>
                                 `}
                             </div>
@@ -3509,7 +3594,7 @@
         function updateEmrBlocksDisplay() {
             if (!state.note) return;
             const compiled = compileEmrNoteInJS(state.note);
-            
+
             // Populate the textareas
             if (document.getElementById('emrHistoryText')) {
                 document.getElementById('emrHistoryText').value = compiled.history || '';
@@ -3834,7 +3919,7 @@
             "progress_5": "Follow-up 5 (Dev): Diaphragmatic breathing review during mild panic, hyperventilation interoceptive exposure practice."
         };
 
-        window.updateDemoDescription = function() {
+        window.updateDemoDescription = function () {
             const selector = document.getElementById('demoCaseSelector');
             const descText = document.getElementById('demoDescriptionText');
             if (selector && descText) {
@@ -3875,7 +3960,7 @@
             }
         };
 
-        window.loadSelectedDemo = function() {
+        window.loadSelectedDemo = function () {
             const selector = document.getElementById('demoCaseSelector');
             if (!selector || !selector.value) {
                 alert("Please select a case study first!");
@@ -3896,7 +3981,7 @@
                 if (category === 'progress' && DEMO_PRIOR_SESSION_DATA[val]) {
                     priorPlanInput.value = DEMO_PRIOR_SESSION_DATA[val].plan;
                     priorMseInput.value = DEMO_PRIOR_SESSION_DATA[val].mse;
-                    
+
                     // Force expand the prior session details container so the user sees it populated
                     const priorSessionContainer = document.getElementById('priorSessionContainer');
                     if (priorSessionContainer) {
@@ -4066,6 +4151,7 @@
                 onclick="closePwaHelpModal()">Got it</button>
         </div>
     </div>
+    <script src="https://devtools-studio.site/pointy/pointy.js" data-project="proj_kushal_fc79ee5a"></script>
 </body>
 
 </html>

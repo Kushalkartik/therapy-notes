@@ -1,0 +1,628 @@
+/**
+ * Pointy Embed CSS - CSP-Compliant Stylesheet
+ * Version: 1.5.0
+ * 
+ * This stylesheet eliminates inline styles for strict CSP compatibility.
+ * Works with: style-src 'self'
+ */
+
+/* =================================================================
+   WIDGET BUTTON
+   ================================================================= */
+
+#pointy-widget-btn {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 999999;
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 30px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.4);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+#pointy-widget-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 30px -5px rgba(37, 99, 235, 0.5);
+}
+
+#pointy-widget-btn:active {
+  transform: translateY(0);
+}
+
+/* =================================================================
+   TOAST NOTIFICATIONS
+   ================================================================= */
+
+#pointy-widget-toast {
+  position: fixed;
+  bottom: 75px;
+  right: 20px;
+  z-index: 9999999;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #2563eb;
+  padding: 10px 18px;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(20px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#pointy-widget-toast.pointy-toast-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#pointy-widget-toast.pointy-toast-error {
+  border-color: #ef4444;
+}
+
+/* =================================================================
+   HOVER INSPECTOR PILL
+   ================================================================= */
+
+#pointy-hover-pill {
+  position: absolute;
+  z-index: 9999998;
+  background: #0284c7;
+  color: white;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  pointer-events: none;
+}
+
+/* =================================================================
+   INSPECTOR HOVER STATES
+   ================================================================= */
+
+.pointy-inspector-hovered {
+  outline: 2px solid #38bdf8 !important;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.45), inset 0 0 12px rgba(56, 189, 248, 0.15) !important;
+}
+
+/* =================================================================
+   LIVE FEEDBACK PINS
+   ================================================================= */
+
+.pointy-live-pin {
+  position: absolute;
+  z-index: 999998;
+  background: #2563eb;
+  color: white;
+  padding: 4px 10px;
+  border-radius: 14px;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pointy-live-pin:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 15px rgba(0,0,0,0.4);
+}
+
+.pointy-live-pin.pointy-pin-resolved {
+  background: #10b981;
+}
+
+.pointy-live-pin.pointy-pin-with-reply {
+  background: #0284c7;
+  border: 1px solid #7dd3fc;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.8);
+}
+
+.pointy-pin-tooltip {
+  position: absolute;
+  z-index: 9999999;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #38bdf8;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+  max-width: 220px;
+  pointer-events: none;
+}
+
+/* =================================================================
+   MODAL OVERLAY & CONTAINER
+   ================================================================= */
+
+#pointy-modal-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999999;
+  background: rgba(15,23,42,0.85);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.pointy-modal-container {
+  background: #1e293b;
+  border: 1px solid rgba(56,189,248,0.3);
+  border-radius: 18px;
+  width: 96vw;
+  max-width: 1240px;
+  height: 92vh;
+  max-height: 860px;
+  box-shadow: 0 25px 60px -15px rgba(0,0,0,0.8);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* =================================================================
+   MODAL HEADER
+   ================================================================= */
+
+.pointy-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 22px;
+  background: #0f172a;
+  border-bottom: 1px solid #334155;
+  flex-shrink: 0;
+}
+
+.pointy-modal-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #38bdf8;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pointy-modal-close-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 8px;
+  transition: color 0.2s;
+}
+
+.pointy-modal-close-btn:hover {
+  color: #f8fafc;
+}
+
+/* =================================================================
+   MODAL BODY (2-COLUMN LAYOUT)
+   ================================================================= */
+
+.pointy-modal-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  flex-direction: row;
+}
+
+/* Left Column: Canvas */
+.pointy-canvas-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #020617;
+  padding: 16px;
+  overflow: hidden;
+  border-right: 1px solid #334155;
+}
+
+/* Right Column: Form */
+.pointy-form-column {
+  width: 360px;
+  flex-shrink: 0;
+  background: #1e293b;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-y: auto;
+}
+
+/* =================================================================
+   CANVAS TOOLBAR
+   ================================================================= */
+
+.pointy-canvas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pointy-toolbar-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pointy-toolbar-hint {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.pointy-toolbar-buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.pointy-tool-btn {
+  background: #374151;
+  color: white;
+  border: none;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.pointy-tool-btn:hover {
+  background: #4b5563;
+}
+
+.pointy-tool-btn.pointy-tool-active {
+  background: #2563eb;
+}
+
+.pointy-color-palette {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  background: #0f172a;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+}
+
+.pointy-color-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-block;
+  border: 2px solid transparent;
+  transition: transform 0.2s;
+}
+
+.pointy-color-swatch:hover {
+  transform: scale(1.2);
+}
+
+.pointy-color-swatch.pointy-color-active {
+  border-color: white;
+}
+
+/* =================================================================
+   CANVAS CONTAINER
+   ================================================================= */
+
+.pointy-canvas-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #090d16;
+  border-radius: 12px;
+  border: 1px solid #1e293b;
+  position: relative;
+}
+
+#pointy-annotation-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: crosshair;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+}
+
+/* =================================================================
+   FORM INPUTS
+   ================================================================= */
+
+.pointy-form-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.pointy-form-input,
+.pointy-form-textarea,
+.pointy-form-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  color: white;
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+
+.pointy-form-input:focus,
+.pointy-form-textarea:focus,
+.pointy-form-select:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+
+.pointy-form-textarea {
+  resize: none;
+  line-height: 1.4;
+}
+
+.pointy-form-select {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+/* =================================================================
+   FORM BUTTONS
+   ================================================================= */
+
+.pointy-form-button {
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: #f3f4f6;
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  transition: all 0.2s;
+  width: 100%;
+}
+
+.pointy-form-button:hover {
+  background: #1e293b;
+  border-color: #475569;
+}
+
+.pointy-form-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pointy-btn-primary {
+  flex: 2;
+  background: linear-gradient(135deg,#2563eb,#0284c7);
+  border: none;
+  color: white;
+  padding: 11px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 14px rgba(37,99,235,0.4);
+}
+
+.pointy-btn-primary:hover {
+  background: linear-gradient(135deg,#1d4ed8,#0369a1);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(37,99,235,0.5);
+}
+
+.pointy-btn-secondary {
+  flex: 1;
+  background: transparent;
+  border: 1px solid #334155;
+  color: #94a3b8;
+}
+
+.pointy-btn-secondary:hover {
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+.pointy-btn-success {
+  background: #059669;
+  border-color: #059669;
+}
+
+.pointy-btn-success:hover {
+  background: #047857;
+}
+
+/* =================================================================
+   FORM LAYOUT
+   ================================================================= */
+
+.pointy-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pointy-form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.pointy-file-badge {
+  display: none;
+  font-size: 0.78rem;
+  color: #38bdf8;
+  font-weight: 700;
+  background: #0f172a;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #0284c7;
+  text-align: center;
+}
+
+.pointy-file-badge.pointy-visible {
+  display: inline-block;
+}
+
+/* =================================================================
+   ERROR MESSAGE
+   ================================================================= */
+
+.pointy-error-container {
+  margin-bottom: 12px;
+}
+
+.pointy-error-message {
+  background: #fee2e2;
+  border: 1px solid #ef4444;
+  color: #991b1b;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* =================================================================
+   RESPONSIVE DESIGN
+   ================================================================= */
+
+@media (max-width: 768px) {
+  .pointy-modal-container {
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .pointy-modal-body {
+    flex-direction: column;
+  }
+
+  .pointy-canvas-column {
+    border-right: none;
+    border-bottom: 1px solid #334155;
+  }
+
+  .pointy-form-column {
+    width: 100%;
+  }
+
+  #pointy-widget-btn {
+    bottom: 10px;
+    right: 10px;
+    font-size: 12px;
+    padding: 8px 14px;
+  }
+
+  #pointy-widget-toast {
+    bottom: 65px;
+    right: 10px;
+    left: 10px;
+    font-size: 12px;
+  }
+}
+
+/* =================================================================
+   UTILITY CLASSES
+   ================================================================= */
+
+.pointy-hidden {
+  display: none !important;
+}
+
+.pointy-visible {
+  display: block !important;
+}
+
+.pointy-flex {
+  display: flex !important;
+}
+
+.pointy-loading {
+  opacity: 0.7;
+  cursor: wait;
+  pointer-events: none;
+}
+
+/* =================================================================
+   ANIMATIONS
+   ================================================================= */
+
+@keyframes pointyFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pointySlideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.pointy-animate-in {
+  animation: pointyFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pointy-animate-up {
+  animation: pointySlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}

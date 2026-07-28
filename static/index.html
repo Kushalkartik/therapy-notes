@@ -4151,10 +4151,20 @@
                 onclick="closePwaHelpModal()">Got it</button>
         </div>
     </div>
-    <!-- ✅ Pointy: Paste these 2 lines before </body> -->
-    <meta http-equiv="Content-Security-Policy"
-        content="script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://devtools-studio.site;">
-    <script src="https://devtools-studio.site/pointy/pointy.js" data-project="proj_kushal_fc79ee5a"></script>
+    <!-- ========================================
+     POINTY VISUAL FEEDBACK - COPY ALL OF THIS
+     Paste before </body> tag
+     ======================================== -->
+
+    <!-- Step 1: Add CSP meta tag (safe to duplicate) -->
+    <meta id="pointy-csp-rules" http-equiv="Content-Security-Policy"
+        content="script-src https://devtools-studio.site; style-src https://devtools-studio.site; img-src data: https:; connect-src https://devtools-studio.site;">
+
+    <!-- Step 2: Load Pointy script -->
+    <script src="https://devtools-studio.site/pointy/static/pointy.js" data-project="demo"></script>
+
+    <!-- ======================================== -->
+
 </body>
 
 </html>
